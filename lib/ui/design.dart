@@ -75,6 +75,38 @@ extension VaultDesign on BuildContext {
   );
 }
 
+/// The action label is already exposed by its button. The visual hint adds
+/// hover and long press support without duplicating screen-reader text.
+class const ActionHint(
+  final String label, {
+  required final Widget child,
+  super.key,
+}) extends StatelessWidget {
+  @override
+  Widget build(BuildContext context) => RawTooltip(
+    semanticsTooltip: null,
+    hoverDelay: const Duration(milliseconds: 450),
+    tooltipBuilder: (context, animation) => FadeTransition(
+      opacity: animation,
+      child: Container(
+        constraints: const BoxConstraints(maxWidth: 270),
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+        decoration: BoxDecoration(
+          color: context.ink,
+          borderRadius: BorderRadius.circular(10),
+        ),
+        child: Text(
+          label,
+          maxLines: 3,
+          overflow: .ellipsis,
+          style: context.type(13, color: context.surface, weight: .w500),
+        ),
+      ),
+    ),
+    child: child,
+  );
+}
+
 class const ActionIcon(
   final IconData icon,
   final String label,
@@ -85,26 +117,29 @@ class const ActionIcon(
   final bool primary = false,
 }) extends StatelessWidget {
   @override
-  Widget build(BuildContext context) => CupertinoButton(
-    minimumSize: const Size.square(44),
-    padding: EdgeInsets.zero,
-    onPressed: action,
-    child: DecoratedBox(
-      decoration: BoxDecoration(
-        color: primary ? const Color(0xff5548df) : null,
-        borderRadius: BorderRadius.circular(12),
-      ),
-      child: SizedBox.square(
-        dimension: primary ? 40 : 36,
-        child: Icon(
-          icon,
-          semanticLabel: label,
-          size: size,
-          color: action == null
-              ? context.muted.withValues(alpha: .5)
-              : primary
-              ? CupertinoColors.white
-              : color ?? context.muted,
+  Widget build(BuildContext context) => ActionHint(
+    label,
+    child: CupertinoButton(
+      minimumSize: const Size.square(44),
+      padding: EdgeInsets.zero,
+      onPressed: action,
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          color: primary ? const Color(0xff5548df) : null,
+          borderRadius: BorderRadius.circular(12),
+        ),
+        child: SizedBox.square(
+          dimension: primary ? 40 : 36,
+          child: Icon(
+            icon,
+            semanticLabel: label,
+            size: size,
+            color: action == null
+                ? context.muted.withValues(alpha: .5)
+                : primary
+                ? CupertinoColors.white
+                : color ?? context.muted,
+          ),
         ),
       ),
     ),

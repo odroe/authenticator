@@ -63,6 +63,7 @@ class AccountRepository(final AccountStore store) extends ChangeNotifier {
   Timer? _timer;
   ({String key, Account account, int index, DateTime deadline})? _deleted;
   String? get undoLabel => _deleted?.account.label;
+  DateTime? get undoDeadline => _deleted?.deadline;
 
   void delete(String key, Account expected) {
     final index = store.delete(key, expected);

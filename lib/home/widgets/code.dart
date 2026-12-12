@@ -210,6 +210,18 @@ class _CodeViewState() extends State<CodeView> {
         ],
       );
     }
+    if (context.large) {
+      return Column(
+        crossAxisAlignment: .start,
+        children: [
+          copy,
+          Text(
+            context.t('$remaining seconds left', '剩余 $remaining 秒'),
+            style: context.caption,
+          ),
+        ],
+      );
+    }
     return Row(
       children: [
         Expanded(
@@ -217,6 +229,7 @@ class _CodeViewState() extends State<CodeView> {
         ),
         const SizedBox(width: 8),
         Semantics(
+          container: true,
           label: context.t('$remaining seconds left', '剩余 $remaining 秒'),
           excludeSemantics: true,
           child: CustomPaint(

@@ -76,28 +76,31 @@ class _CopyButtonState() extends State<CopyButton> {
       color: done ? context.green : widget.color ?? context.accent,
       size: 19,
     );
-    return Semantics(
-      label: done
-          ? context.t('Copied', '已复制')
-          : widget.semanticLabel ?? widget.label,
-      button: true,
-      liveRegion: done,
-      excludeSemantics: true,
-      onTap: copy,
-      child: CupertinoButton(
-        onPressed: copy,
-        minimumSize: const Size.square(44),
-        padding: EdgeInsets.zero,
-        child: widget.child == null
-            ? icon
-            : Row(
-                mainAxisSize: .min,
-                children: [
-                  Flexible(child: widget.child!),
-                  const SizedBox(width: 10),
-                  icon,
-                ],
-              ),
+    return ActionHint(
+      done ? context.t('Copied', '已复制') : widget.label,
+      child: Semantics(
+        label: done
+            ? context.t('Copied', '已复制')
+            : widget.semanticLabel ?? widget.label,
+        button: true,
+        liveRegion: done,
+        excludeSemantics: true,
+        onTap: copy,
+        child: CupertinoButton(
+          onPressed: copy,
+          minimumSize: const Size.square(44),
+          padding: EdgeInsets.zero,
+          child: widget.child == null
+              ? icon
+              : Row(
+                  mainAxisSize: .min,
+                  children: [
+                    Flexible(child: widget.child!),
+                    const SizedBox(width: 10),
+                    icon,
+                  ],
+                ),
+        ),
       ),
     );
   }

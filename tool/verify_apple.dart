@@ -1,6 +1,5 @@
 import 'dart:io';
 
-import 'package:authenticator/storage/account_store.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../test/support.dart';

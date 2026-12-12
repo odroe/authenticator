@@ -163,24 +163,35 @@ class _HomeScreenState() extends State<HomeScreen> {
               children: [
                 Row(
                   children: [
-                    if (!wide && !context.large) ...[
+                    if (!wide) ...[
                       const VaultMark(size: 34),
                       const SizedBox(width: 10),
                     ],
-                    Expanded(
-                      child: Text(
-                        wide
-                            ? section.title(context)
-                            : context.t('Vault', '密码库'),
-                        style: context.title,
-                        semanticsLabel: wide
-                            ? null
-                            : context.t(
-                                'Open Authenticator vault',
-                                'Open Authenticator 密码库',
-                              ),
+                    if (context.large)
+                      Expanded(
+                        child: Semantics(
+                          header: true,
+                          label: context.t(
+                            'Open Authenticator vault',
+                            'Open Authenticator 密码库',
+                          ),
+                        ),
+                      )
+                    else
+                      Expanded(
+                        child: Text(
+                          wide
+                              ? section.title(context)
+                              : context.t('Vault', '密码库'),
+                          style: context.title,
+                          semanticsLabel: wide
+                              ? null
+                              : context.t(
+                                  'Open Authenticator vault',
+                                  'Open Authenticator 密码库',
+                                ),
+                        ),
                       ),
-                    ),
                     if (!wide)
                       ActionIcon(
                         CupertinoIcons.gear_alt,

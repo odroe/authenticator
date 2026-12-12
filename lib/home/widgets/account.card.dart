@@ -72,8 +72,35 @@ class const AccountCard(
     final code = showCode && account.otp != null;
     final identity = Row(
       children: [
-        Monogram(account.title),
-        const SizedBox(width: 12),
+        if (!context.large) ...[
+          Stack(
+            clipBehavior: Clip.none,
+            children: [
+              Monogram(account.title),
+              if (!showCode && account.otp != null)
+                Positioned(
+                  right: -3,
+                  bottom: -3,
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      color: selected ? context.tint : context.surface,
+                    ),
+                    child: Padding(
+                      padding: const EdgeInsets.all(2),
+                      child: Icon(
+                        CupertinoIcons.timer,
+                        size: 16,
+                        color: context.accent,
+                        semanticLabel: account.otp!.kind,
+                      ),
+                    ),
+                  ),
+                ),
+            ],
+          ),
+          const SizedBox(width: 12),
+        ],
         Expanded(
           child: Column(
             crossAxisAlignment: .start,
@@ -81,7 +108,7 @@ class const AccountCard(
               Text(
                 account.title,
                 style: context.type(16, weight: .w600),
-                maxLines: 2,
+                maxLines: context.large ? 4 : 2,
                 overflow: .ellipsis,
               ),
               if (account.subtitle != null || account.website.isNotEmpty) ...[
@@ -91,7 +118,7 @@ class const AccountCard(
                       Uri.tryParse(account.website)?.host ??
                       account.website,
                   style: context.caption,
-                  maxLines: 2,
+                  maxLines: context.large ? 4 : 2,
                   overflow: .ellipsis,
                 ),
               ],
