@@ -49,6 +49,7 @@ app.*.map.json
 **/pubspec_overrides.yaml
 
 # Device data and local exports
+/apple/Developer.xcconfig
 *.sqlite3
 *.sqlite3-*
 *.hive

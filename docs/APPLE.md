@@ -1,6 +1,6 @@
 # Apple integration
 
-The default Flutter build works without CloudKit or shared Keychain entitlements. It creates a private, local database. The optional `Connected` configuration selects the signed app and extension entitlements together. **Sync remains off until the user opts in on each device.**
+A fresh checkout works without CloudKit or shared Keychain entitlements. It creates a private, local database. The optional `Connected` configuration selects the signed app and extension entitlements together. **Sync remains off until the user opts in on each device.**
 
 ## Provisioning
 
@@ -14,6 +14,20 @@ Use Xcode with the iOS or macOS `Runner.xcworkspace` and the matching CocoaPods 
 1. Use the same Apple development team and App Identifier Prefix for both targets. Register [App Group](https://developer.apple.com/documentation/xcode/configuring-app-groups) `group.odroe.ootp.authenticator` and [Keychain access group](https://developer.apple.com/documentation/security/sharing-access-to-keychain-items-among-a-collection-of-apps) `$(AppIdentifierPrefix)odroe.ootp.authenticator` on both. Keep the prefix expansion in Info.plist consistent with the signed entitlements.
 2. Associate [CloudKit](https://developer.apple.com/documentation/cloudkit/enabling-cloudkit-in-your-app) container `iCloud.odroe.ootp.authenticator` with Runner. In the private database the code creates custom zone `CredentialsV1`. `VaultManifest` has `replica` (String) and `proof` (Bytes). `VaultItem` has `sealed` (Bytes). Validate the development schema before deploying it to production. No public database or query indexes are needed.
 3. Use profiles containing those capabilities. Set `VAULT_SERVICES = Connected` for the Runner and CredentialProvider targets, or use the [shared build setting](../apple/Connected.xcconfig) from the command line. Do not commit signing material.
+
+### Odroe development builds
+
+Maintainers signed in to Xcode with access to Odroe Inc. can opt this checkout into [the team's development configuration](../apple/Odroe.xcconfig). Create the ignored file `apple/Developer.xcconfig` containing just `#include "Odroe.xcconfig"`. Both workspaces read it for the app and extension, including builds launched from Xcode. An existing local configuration should be reviewed before changing it.
+
+Open **Signing & Capabilities** for both targets in each workspace. Confirm the team and App Group, then confirm the iCloud container on Runner. Xcode can create a profile with the capabilities enabled but empty group or container lists. Let it finish updating the profile after selecting the identifiers. Use registered devices for these builds.
+
+```sh
+flutter pub get
+flutter build ipa --release --export-method development
+flutter build macos --release
+```
+
+These commands create local development builds. They do not publish anything. An Apple Development signature only targets registered devices. For a one-off Connected build with a separately configured team, omit the local override and use the explicit setting below.
 
 ```sh
 flutter pub get

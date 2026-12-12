@@ -1,0 +1,5 @@
+// Only the maintainers' device build uses this team. Profiles stay in Xcode.
+#include "Connected.xcconfig"
+DEVELOPMENT_TEAM = 245BH4GGN2
+CODE_SIGN_STYLE = Automatic
+CODE_SIGN_IDENTITY = Apple Development
