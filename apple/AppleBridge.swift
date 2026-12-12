@@ -109,11 +109,19 @@ final class AppleBridge: NSObject {
                 case VaultFailure.accountChanged: code = "accountChanged"
                 case VaultFailure.missingSyncKey: code = "missingSyncKey"
                 case VaultFailure.cancelled: code = "cancelled"
-                case let e as CKError where e.code == .notAuthenticated: code = "signedOut"
-                case let e as CKError where e.code == .networkUnavailable || e.code == .networkFailure: code = "offline"
+                case let cloud as CKError:
+                    switch cloud.code {
+                    case .notAuthenticated: code = "signedOut"
+                    case .networkUnavailable, .networkFailure: code = "offline"
+                    case .permissionFailure, .managedAccountRestricted: code = "restricted"
+                    case .quotaExceeded: code = "quota"
+                    case .serviceUnavailable, .serverRejectedRequest, .accountTemporarilyUnavailable,
+                         .zoneBusy, .requestRateLimited: code = "serviceUnavailable"
+                    default: code = "unavailable"
+                    }
                 default: code = "unavailable"
                 }
-                result(FlutterError(code: code, message: nil, details: nil))
+                result(FlutterError(code: code, message: nil, details: (error as? CKError)?.retryAfterSeconds))
             }
         }
         if call.method == "sync" || call.method == "enroll" { exchange = task }

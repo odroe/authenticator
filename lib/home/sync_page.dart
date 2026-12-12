@@ -24,6 +24,18 @@ String syncStatus(BuildContext context, VaultSync sync) {
         'Offline. Your changes are saved here.',
         '处于离线状态，更改已保存在本机。',
       ),
+      'quota' => context.t(
+        'iCloud storage is full. Free up space to resume.',
+        'iCloud 储存空间不足，请腾出空间后重试。',
+      ),
+      'restricted' => context.t(
+        'This Apple Account cannot access the vault in iCloud. Check your iCloud permissions.',
+        '此 Apple 账户无法访问 iCloud 密码库，请检查 iCloud 权限。',
+      ),
+      'serviceUnavailable' => context.t(
+        'iCloud could not process the request. Your changes are safe on this device. Try again later.',
+        'iCloud 暂时无法处理请求。更改已保存在本机，请稍后重试。',
+      ),
       _ => context.t(
         'Could not sync. Your local data is available.',
         '无法完成同步，本地数据仍可使用。',
@@ -75,6 +87,10 @@ class const SyncPage(final VaultSync sync, {super.key})
     listenable: sync,
     builder: (context, _) {
       final last = sync.lastSync?.toString().split('.').first;
+      final queued =
+          sync.enabled && (sync.error != null || sync.conflicts.isNotEmpty)
+          ? sync.pending
+          : 0;
       return FormPage(context.t('iCloud sync', 'iCloud 同步'), [
         const SizedBox(height: 12),
         Panel(
@@ -86,15 +102,19 @@ class const SyncPage(final VaultSync sync, {super.key})
             trailing: CupertinoSwitch(
               activeTrackColor: context.accent,
               value: sync.enabled,
-              onChanged: sync.busy ? null : (_) => toggle(context),
+              onChanged: sync.busy || sync.waiting && !sync.enabled
+                  ? null
+                  : (_) => toggle(context),
             ),
           ),
         ),
         if (last != null)
           Message(context.t('Last exchange  $last', '上次同步  $last')),
+        if (queued > 0)
+          Message(context.t('$queued changes pending', '$queued 项更改待同步')),
         if (sync.enabled)
           CupertinoButton(
-            onPressed: sync.busy ? null : () => sync.run(),
+            onPressed: sync.busy || sync.waiting ? null : () => sync.run(),
             child: Text(context.t('Sync now', '立即同步')),
           ),
         if (sync.conflicts.isNotEmpty) ...[

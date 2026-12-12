@@ -17,6 +17,31 @@ void main() {
       TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
   tearDown(() => messenger.setMockMethodCallHandler(vaultPlatform, null));
 
+  testWidgets('a CloudKit retry interval survives resume and local edits', (
+    tester,
+  ) async {
+    final repo = memoryRepository();
+    final sync = VaultSync(repo, AppleCloud())..start();
+    addTearDown(sync.dispose);
+    var attempts = 0;
+    messenger.setMockMethodCallHandler(vaultPlatform, (call) async {
+      if (call.method == 'enroll') return {'owner': 'test', 'replica': 'test'};
+      attempts++;
+      throw PlatformException(code: 'serviceUnavailable', details: 10.0);
+    });
+    await sync.run(enable: true);
+    expect(sync.waiting, isTrue);
+    repo.add(fixtureAccount('Offline'));
+    await sync.run();
+    await tester.pump(const Duration(seconds: 9));
+    expect(attempts, 1);
+    await tester.pump(const Duration(seconds: 1));
+    expect(attempts, 2);
+    expect(sync.pending, 1);
+    sync.disable();
+    expect(sync.waiting, isFalse);
+  });
+
   testWidgets(
     'compare a conflict privately before accepting the cloud version',
     (tester) async {

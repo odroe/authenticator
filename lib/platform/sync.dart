@@ -53,6 +53,7 @@ class VaultSync(final AccountRepository repository, final AppleCloud cloud)
       DateTime.tryParse(_store.setting('lastSync') ?? '')?.toLocal();
   int get pending => _store.pendingCount;
   bool busy = false;
+  bool waiting = false;
   String? error;
   List<SyncConflict> conflicts = [];
   Timer? _timer;
@@ -66,7 +67,7 @@ class VaultSync(final AccountRepository repository, final AppleCloud cloud)
 
   void _changed() {
     if (_disposed || busy || !enabled) return;
-    _schedule(const Duration(seconds: 2));
+    if (!waiting) _schedule(const Duration(seconds: 2));
     notifyListeners();
   }
 
@@ -97,12 +98,14 @@ class VaultSync(final AccountRepository repository, final AppleCloud cloud)
     _timer?.cancel();
     if (busy) unawaited(cloud.cancel());
     busy = false;
+    waiting = false;
     conflicts = [];
   }
 
   Future<void> run({bool enable = false}) async {
-    if (_disposed || busy || !(enable || enabled)) return;
+    if (_disposed || busy || waiting || !(enable || enabled)) return;
     final generation = _generation;
+    Duration? retryAfter;
     _timer?.cancel();
     busy = true;
     error = null;
@@ -131,12 +134,27 @@ class VaultSync(final AccountRepository repository, final AppleCloud cloud)
       repository.applyReplica(result.updates);
     } on PlatformException catch (e) {
       if (generation == _generation) error = e.code;
+      if (e.details case final num seconds when seconds > 0) {
+        retryAfter = Duration(milliseconds: (seconds * 1000).ceil());
+      }
     } catch (_) {
       if (generation == _generation) error = 'unavailable';
     } finally {
       if (generation == _generation) {
         busy = false;
-        if (enabled) {
+        if (retryAfter != null) {
+          // CloudKit's retry interval also applies to manual sync, resume
+          // and edits. Failed first enrollment still requires consent.
+          waiting = true;
+          _timer = Timer(retryAfter, () {
+            waiting = false;
+            if (enabled) {
+              unawaited(run());
+            } else {
+              notifyListeners();
+            }
+          });
+        } else if (enabled) {
           _schedule(
             error == null && pending > conflicts.length
                 ? const Duration(seconds: 2)
