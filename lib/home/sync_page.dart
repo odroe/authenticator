@@ -131,12 +131,23 @@ class const _Conflict(final VaultSync sync, final SyncConflict conflict)
     final action = local
         ? context.t('Keep this device', '保留本机版本')
         : context.t('Keep iCloud', '保留 iCloud 版本');
+    final counter = conflict.local?.otp?.type == .HOTP;
     final deleting = local
         ? conflict.local == null
         : conflict.remote.account == null;
     final accepted = await context.confirm(
       title: action,
-      detail: deleting
+      detail: counter
+          ? local
+                ? context.t(
+                    'This HOTP login will remain on this device only. Its iCloud version will be deleted.',
+                    '此 HOTP 账号将仅保留在此设备，iCloud 中的版本会被删除。',
+                  )
+                : context.t(
+                    'This replaces the local HOTP secret and counter. Check another way to sign in first.',
+                    '本机的 HOTP 密钥和计数器将被移除，请先确认其他登录方式可用。',
+                  )
+          : deleting
           ? context.t(
               'The selected version is a deletion. This removes the other copy.',
               '选中的版本已删除，这会移除另一份记录。',

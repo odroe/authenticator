@@ -37,7 +37,11 @@ void main() {
         );
       }
     }
-    return store.reconcile(sent, cloud.values.toList());
+    return store.reconcile(
+      sent,
+      cloud.values.toList(),
+      cursor: 'token-$revision',
+    );
   }
 
   test('two offline replicas converge without replaying HOTP or matching by display name', () async {
@@ -78,8 +82,12 @@ void main() {
     b.replaceIfUnchanged(key, original, original.copyWith(name: 'offline'));
     a.delete('item', original);
     sync(a);
+    final cursor = b.setting('cursor');
+    expect(sync(b).single.remote.account, isNull);
+    b.close();
+    b = await openTestStore(two);
+    expect(b.setting('cursor'), cursor);
     final conflict = sync(b).single;
-    expect(conflict.remote.account, isNull);
     expect(b.get(key)!.name, 'offline');
     b.resolve(conflict, keepLocal: false);
     sync(b);
@@ -87,6 +95,7 @@ void main() {
     expect(a.keys, isEmpty);
     expect(b.keys, isEmpty);
     expect(cloud.values.single.body, isEmpty);
+    expect(b.setting('cursor'), 'token-$revision');
   });
 
   test('changes during upload and concurrent changes remain pending until acknowledged', () {
@@ -123,10 +132,11 @@ void main() {
       () => b.reconcile({}, [
         ...cloud.values,
         const ReplicaRecord('bad', 'v1', '{"v":2}'),
-      ]),
+      ], cursor: 'invalid'),
       throwsFormatException,
     );
     expect(b.accounts, isEmpty);
     expect(b.setting('lastSync'), isNull);
+    expect(b.setting('cursor'), isNull);
   });
 }

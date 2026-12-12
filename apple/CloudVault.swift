@@ -15,6 +15,12 @@ struct CloudVault {
         return Data(SHA256.hash(data: Data(id.recordName.utf8))).base64EncodedString()
     }
 
+    private func verifyOwner(_ expected: String) async throws {
+        try Task.checkCancellation()
+        guard try await owner() == expected else { throw VaultFailure.accountChanged }
+        try Task.checkCancellation()
+    }
+
     private func key(owner: String, replica: String, create: Bool) throws -> SymmetricKey {
         var query = try SharedVault.keychainQuery(service: "odroe.ootp.authenticator.replica")
         query[kSecAttrSynchronizable as String] = true
@@ -40,6 +46,7 @@ struct CloudVault {
         do {
             _ = try await db.recordZone(for: zone.zoneID)
         } catch let error as CKError where [.zoneNotFound, .unknownItem].contains(error.code) {
+            try await verifyOwner(owner)
             _ = try await db.save(zone)
         }
         let id = CKRecord.ID(recordName: "Manifest", zoneID: zone.zoneID)
@@ -47,13 +54,16 @@ struct CloudVault {
         do {
             manifest = try await db.record(for: id)
         } catch let error as CKError where error.code == .unknownItem {
+            try await verifyOwner(owner)
             let replica = UUID().uuidString
             let key = try key(owner: owner, replica: replica, create: true)
             let initial = CKRecord(recordType: "VaultManifest", recordID: id)
             initial["replica"] = replica
             initial["proof"] = Data(HMAC<SHA256>.authenticationCode(for: Data((owner + replica).utf8), using: key))
+            try await verifyOwner(owner)
             manifest = try await db.save(initial)
         }
+        try await verifyOwner(owner)
         guard let replica = manifest["replica"] as? String else { throw VaultFailure.damaged }
         _ = try checkedKey(manifest, owner: owner, replica: replica)
         return ["owner": owner, "replica": replica]
@@ -67,25 +77,57 @@ struct CloudVault {
         return key
     }
 
-    func exchange(owner expected: String, replica: String, changes: [[String: String]]) async throws -> [[String: String]] {
-        guard try await owner() == expected else { throw VaultFailure.accountChanged }
+    private func delta(since cursor: String?) async throws -> (records: [String: CKRecord], cursor: String) {
+        var records: [String: CKRecord] = [:]
+        var token: CKServerChangeToken?
+        if let cursor, let data = Data(base64Encoded: cursor) {
+            token = try NSKeyedUnarchiver.unarchivedObject(ofClass: CKServerChangeToken.self, from: data)
+        }
+        while true {
+            try Task.checkCancellation()
+            do {
+                let batch = try await db.recordZoneChanges(inZoneWith: zone.zoneID, since: token)
+                guard batch.deletions.isEmpty else { throw VaultFailure.damaged }
+                for (id, result) in batch.modificationResultsByID where id.recordName != "Manifest" {
+                    records[id.recordName] = try result.get().record
+                }
+                if !batch.moreComing {
+                    let data = try NSKeyedArchiver.archivedData(withRootObject: batch.changeToken,
+                                                               requiringSecureCoding: true)
+                    return (records, data.base64EncodedString())
+                }
+                token = batch.changeToken
+            } catch let error as CKError where error.code == .changeTokenExpired && cursor != nil {
+                return try await delta(since: nil)
+            }
+        }
+    }
+
+    func exchange(owner expected: String, replica: String, cursor: String?,
+                  changes: [[String: String]]) async throws -> [String: Any] {
+        try await verifyOwner(expected)
         let manifest = try await db.record(for: CKRecord.ID(recordName: "Manifest", zoneID: zone.zoneID))
         let key = try checkedKey(manifest, owner: expected, replica: replica)
-        var records: [String: CKRecord] = [:]
-        var cursor: CKServerChangeToken?
-        repeat {
+        let delta = try await delta(since: cursor)
+        var records = delta.records
+
+        // Updating a record requires its CloudKit system fields. Fetch only
+        // edited IDs that did not already arrive in the zone change stream.
+        let missing = changes.compactMap { change -> CKRecord.ID? in
+            guard let id = change["id"], let revision = change["revision"],
+                  !revision.isEmpty, records[id] == nil else { return nil }
+            return CKRecord.ID(recordName: id, zoneID: zone.zoneID)
+        }
+        for start in stride(from: 0, to: missing.count, by: 100) {
             try Task.checkCancellation()
-            let batch = try await db.recordZoneChanges(inZoneWith: zone.zoneID, since: cursor)
-            guard batch.deletions.isEmpty else { throw VaultFailure.damaged }
-            for (id, result) in batch.modificationResultsByID where id.recordName != "Manifest" {
-                records[id.recordName] = try result.get().record
-            }
-            cursor = batch.moreComing ? batch.changeToken : nil
-        } while cursor != nil
+            let ids = Array(missing[start..<min(start + 100, missing.count)])
+            for (id, result) in try await db.records(for: ids) { records[id.recordName] = try result.get() }
+        }
 
         func context(_ id: String) -> Data { Data("vault/1/\(expected)/\(replica)/\(id)".utf8) }
         var values: [String: String] = [:]
         for (id, record) in records {
+            try Task.checkCancellation()
             guard let encrypted = record["sealed"] as? Data else { throw VaultFailure.damaged }
             let plain = try AES.GCM.open(AES.GCM.SealedBox(combined: encrypted), using: key,
                                          authenticating: context(id))
@@ -107,16 +149,16 @@ struct CloudVault {
             values[id] = body
         }
         for start in stride(from: 0, to: updates.count, by: 100) {
-            try Task.checkCancellation()
-            guard try await owner() == expected else { throw VaultFailure.accountChanged }
+            try await verifyOwner(expected)
             let save = Array(updates[start..<min(start + 100, updates.count)])
             let result = try await db.modifyRecords(saving: save, deleting: [], savePolicy: .ifServerRecordUnchanged)
             for (id, outcome) in result.saveResults { records[id.recordName] = try outcome.get() }
         }
-        guard try await owner() == expected else { throw VaultFailure.accountChanged }
-        return try records.map { id, record in
+        try await verifyOwner(expected)
+        let items = try records.map { id, record in
             guard let tag = record.recordChangeTag, let body = values[id] else { throw VaultFailure.damaged }
             return ["id": id, "body": body, "revision": tag]
         }
+        return ["cursor": delta.cursor, "records": items]
     }
 }

@@ -28,7 +28,7 @@ class _StartupState() extends State<Startup> with WidgetsBindingObserver {
         case 'lock':
           session.lock();
         case 'accountChanged':
-          await session.sync?.run();
+          await session.sync?.accountChanged();
       }
     });
     unawaited(session.start());

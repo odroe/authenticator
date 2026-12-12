@@ -8,26 +8,36 @@ import '../repository.dart';
 import '../storage/account_store.dart';
 import 'device.dart';
 
+typedef CloudDelta = ({String cursor, List<ReplicaRecord> records});
+
 class AppleCloud() {
   Future<Map<String, String>> enroll() async =>
       (await vaultPlatform.invokeMapMethod<String, String>('enroll'))!;
 
-  Future<List<ReplicaRecord>> exchange(
+  Future<CloudDelta> exchange(
     Map<String, String> account,
+    String? cursor,
     Iterable<ReplicaRecord> changes,
   ) async {
-    final values = await vaultPlatform.invokeListMethod<Map>('sync', {
-      ...account,
-      'changes': changes.map((e) => e.toMap()).toList(),
-    });
-    return [
-      for (final row in values!)
-        ReplicaRecord(
-          row['id'] as String,
-          row['revision'] as String,
-          row['body'] as String,
-        ),
-    ];
+    final values = (await vaultPlatform.invokeMapMethod<String, dynamic>(
+      'sync',
+      {
+        ...account,
+        'cursor': ?cursor,
+        'changes': changes.map((e) => e.toMap()).toList(),
+      },
+    ))!;
+    return (
+      cursor: values['cursor'] as String,
+      records: [
+        for (final row in values['records'] as List)
+          ReplicaRecord(
+            row['id'] as String,
+            row['revision'] as String,
+            row['body'] as String,
+          ),
+      ],
+    );
   }
 
   Future<void> cancel() => vaultPlatform.invokeMethod<void>('cancelSync');
@@ -73,6 +83,16 @@ class VaultSync(final AccountRepository repository, final AppleCloud cloud)
     notifyListeners();
   }
 
+  /// A response for a previous Apple Account may already be on the channel.
+  /// Invalidate it before asking the native bridge to verify the saved owner.
+  Future<void> accountChanged() async {
+    if (!enabled && !busy) return;
+    _stop();
+    error = 'accountChanged';
+    notifyListeners();
+    if (enabled) await run();
+  }
+
   void _stop() {
     _generation++;
     _timer?.cancel();
@@ -97,10 +117,18 @@ class VaultSync(final AccountRepository repository, final AppleCloud cloud)
       if (saved == null) _store.setSetting('replica', jsonEncode(account));
       if (enable) _store.setSetting('sync', 'on');
       final sent = _store.pendingRecords;
-      final incoming = await cloud.exchange(account, sent.values);
+      final incoming = await cloud.exchange(
+        account,
+        _store.setting('cursor'),
+        sent.values,
+      );
       if (generation != _generation) return;
-      conflicts = _store.reconcile(sent, incoming);
-      _refresh();
+      conflicts = _store.reconcile(
+        sent,
+        incoming.records,
+        cursor: incoming.cursor,
+      );
+      if (incoming.records.isNotEmpty) _refresh();
     } on PlatformException catch (e) {
       if (generation == _generation) error = e.code;
     } catch (_) {

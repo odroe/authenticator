@@ -73,8 +73,9 @@ extension VaultReplica on AccountStore {
   /// edit made during an upload stays queued with the newly acknowledged base.
   List<SyncConflict> reconcile(
     Map<String, ReplicaRecord> sent,
-    List<ReplicaRecord> incoming,
-  ) => _write(() {
+    List<ReplicaRecord> incoming, {
+    String? cursor,
+  }) => _write(() {
     final conflicts = <SyncConflict>[];
     final seen = <String>{};
     for (final remote in incoming) {
@@ -114,6 +115,9 @@ extension VaultReplica on AccountStore {
     // Missing records are never interpreted as deletions. Deletion is explicit.
     if (!seen.containsAll(sent.keys))
       throw StateError('Incomplete cloud acknowledgement.');
+    // Conflict previews live only in memory. Replay the uncommitted delta on
+    // relaunch until each conflicting version has an explicit disposition.
+    if (cursor != null && conflicts.isEmpty) setSetting('cursor', cursor);
     setSetting('lastSync', DateTime.now().toUtc().toIso8601String());
     return conflicts;
   });

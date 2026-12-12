@@ -98,7 +98,8 @@ final class AppleBridge: NSObject {
                     guard let data = call.arguments as? [String: Any], let owner = data["owner"] as? String,
                           let replica = data["replica"] as? String, let changes = data["changes"] as? [[String: String]]
                     else { throw VaultFailure.damaged }
-                    result(try await CloudVault().exchange(owner: owner, replica: replica, changes: changes))
+                    result(try await CloudVault().exchange(owner: owner, replica: replica,
+                        cursor: data["cursor"] as? String, changes: changes))
                 default: result(FlutterMethodNotImplemented)
                 }
             } catch {
