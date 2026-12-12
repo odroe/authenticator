@@ -1,0 +1,86 @@
+import AuthenticationServices
+import CryptoKit
+import Foundation
+import LocalAuthentication
+import Security
+
+struct Passkey: Codable {
+    let domain: String
+    let username: String
+    let userHandle: Data
+    let credentialID: Data
+
+    var id: String { credentialID.base64EncodedString() }
+
+    @available(iOS 17.0, macOS 14.0, *)
+    var identity: ASPasskeyCredentialIdentity {
+        ASPasskeyCredentialIdentity(relyingPartyIdentifier: domain, userName: username,
+                                    credentialID: credentialID, userHandle: userHandle, recordIdentifier: id)
+    }
+
+    private static func query() throws -> [String: Any] {
+        try SharedVault.keychainQuery(service: "odroe.ootp.authenticator.passkeys")
+    }
+
+    static func all() throws -> [Passkey] {
+        var request = try query()
+        request[kSecReturnAttributes as String] = true
+        request[kSecMatchLimit as String] = kSecMatchLimitAll
+        var result: CFTypeRef?
+        let status = SecItemCopyMatching(request as CFDictionary, &result)
+        if status == errSecItemNotFound { return [] }
+        guard status == errSecSuccess, let rows = result as? [[String: Any]] else {
+            throw VaultFailure.unavailable
+        }
+        return try rows.map { row in
+            guard let data = row[kSecAttrGeneric as String] as? Data else {
+                throw VaultFailure.damaged
+            }
+            let key = try JSONDecoder().decode(Passkey.self, from: data)
+            guard key.id == row[kSecAttrAccount as String] as? String else {
+                throw VaultFailure.damaged
+            }
+            return key
+        }
+    }
+
+    func store(_ privateKey: P256.Signing.PrivateKey) throws {
+        var request = try Self.query()
+        request[kSecAttrAccount as String] = id
+        request[kSecAttrGeneric as String] = try JSONEncoder().encode(self)
+        request[kSecValueData as String] = privateKey.rawRepresentation
+        guard let access = SecAccessControlCreateWithFlags(
+            nil, kSecAttrAccessibleWhenUnlockedThisDeviceOnly, .userPresence, nil
+        ) else { throw VaultFailure.unavailable }
+        request[kSecAttrAccessControl as String] = access
+        guard SecItemAdd(request as CFDictionary, nil) == errSecSuccess else {
+            throw VaultFailure.unavailable
+        }
+    }
+
+    func privateKey(context: LAContext) throws -> P256.Signing.PrivateKey {
+        var request = try Self.query()
+        request[kSecAttrAccount as String] = id
+        request[kSecReturnData as String] = true
+        request[kSecUseAuthenticationContext as String] = context
+        var result: CFTypeRef?
+        guard SecItemCopyMatching(request as CFDictionary, &result) == errSecSuccess,
+              let data = result as? Data else { throw VaultFailure.unavailable }
+        let key = try P256.Signing.PrivateKey(rawRepresentation: data)
+        guard Data(SHA256.hash(data: key.publicKey.x963Representation)) == credentialID else {
+            throw VaultFailure.damaged
+        }
+        return key
+    }
+
+    func remove() throws {
+        var request = try Self.query()
+        request[kSecAttrAccount as String] = id
+        guard SecItemDelete(request as CFDictionary) == errSecSuccess else {
+            throw VaultFailure.unavailable
+        }
+        if #available(iOS 17.0, macOS 14.0, *) {
+            ASCredentialIdentityStore.shared.removeCredentialIdentities([identity]) { _, _ in }
+        }
+    }
+}
