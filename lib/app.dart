@@ -85,33 +85,41 @@ class const _Gate() extends StatelessWidget {
                     const CupertinoActivityIndicator()
                   else ...[
                     Text(
-                      locked
-                          ? context.t('Vault locked', '密码库已锁定')
-                          : context.t('Vault unavailable', '无法打开密码库'),
+                      switch (session.status) {
+                        .locked => context.t('Vault locked', '密码库已锁定'),
+                        .keychainUnavailable => context.t(
+                          'Keychain unavailable',
+                          '钥匙串暂不可用',
+                        ),
+                        _ => context.t('Vault unavailable', '无法打开密码库'),
+                      },
                       textAlign: TextAlign.center,
                       style: context.title,
                     ),
                     const SizedBox(height: 12),
                     Text(
-                      locked
-                          ? (session.authFailed
-                                ? context.t(
-                                    'Device verification is unavailable. Check your screen lock settings and try again.',
-                                    '系统验证暂时不可用。请检查设备锁屏设置后重试。',
-                                  )
-                                : context.t(
-                                    'Use your device to unlock Open Authenticator.',
-                                    '通过系统身份验证打开 Open Authenticator。',
-                                  ))
-                          : session.status == .locationBlocked
-                          ? context.t(
-                              'The private and shared vault locations could not be reconciled. Keep both copies. Use the original signed version with the same App Group and Keychain access.',
-                              '无法确认本机和共享密码库的位置。请保留两处数据，使用有相同应用组和钥匙串访问权限的原签名版本。',
-                            )
-                          : context.t(
-                              'Could not verify this vault or finish importing older accounts. Unlock your device and retry. Do not uninstall or clear app data.',
-                              '无法验证密码库或完成旧账号迁移。请解锁设备后重试，切勿卸载应用或清除数据。',
-                            ),
+                      switch (session.status) {
+                        .locked when session.authFailed => context.t(
+                          'Device verification is unavailable. Check your screen lock settings and try again.',
+                          '系统验证暂时不可用。请检查设备锁屏设置后重试。',
+                        ),
+                        .locked => context.t(
+                          'Use your device to unlock Open Authenticator.',
+                          '通过系统身份验证打开 Open Authenticator。',
+                        ),
+                        .keychainUnavailable => context.t(
+                          'The system cannot access protected keys right now. Unlock your device and return to the app to retry. Keep the app and its data.',
+                          '系统暂时无法访问受保护的密钥。请解锁设备再回到应用，系统会自动重试。请保留应用和数据。',
+                        ),
+                        .locationBlocked => context.t(
+                          'The private and shared vault locations could not be reconciled. Keep both copies. Use the original signed version with the same App Group and Keychain access.',
+                          '无法确认本机和共享密码库的位置。请保留两处数据，使用有相同应用组和钥匙串访问权限的原签名版本。',
+                        ),
+                        _ => context.t(
+                          'Could not verify this vault or finish importing older accounts. Unlock your device and retry. Do not uninstall or clear app data.',
+                          '无法验证密码库或完成旧账号迁移。请解锁设备后重试，切勿卸载应用或清除数据。',
+                        ),
+                      },
                       textAlign: TextAlign.center,
                       style: context.type(16, color: context.muted),
                     ),

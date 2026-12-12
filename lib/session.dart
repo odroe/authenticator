@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:cupertino_ui/cupertino_ui.dart';
+import 'package:flutter/services.dart' show PlatformException;
 
 import 'platform/device.dart';
 import 'repository.dart';
@@ -13,6 +14,7 @@ enum VaultStatus() {
   locked,
   ready,
   unavailable,
+  keychainUnavailable,
   locationBlocked,
 }
 
@@ -78,8 +80,14 @@ class VaultSession(final Future<DeviceAccess> Function() _prepare)
       unawaited(refreshPasskeys());
     } on VaultLocationError {
       if (_generation == generation) status = .locationBlocked;
-    } catch (_) {
-      if (_generation == generation) status = .unavailable;
+    } catch (error) {
+      // flutter_secure_storage_darwin reports errSecInteractionNotAllowed
+      // as OSStatus in details. Never treat this as a missing key.
+      if (_generation == generation) {
+        status = error is PlatformException && error.details == -25308
+            ? .keychainUnavailable
+            : .unavailable;
+      }
     } finally {
       busy = false;
       if (!_disposed) notifyListeners();
@@ -144,6 +152,8 @@ class VaultSession(final Future<DeviceAccess> Function() _prepare)
         lock();
       }
       _left = null;
+      // Re-read the policy without starting an authentication prompt.
+      if (status == .keychainUnavailable) unawaited(start());
       if (appleServices && status == .ready) {
         try {
           _repository!.refreshExternalChanges();

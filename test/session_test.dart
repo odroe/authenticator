@@ -15,6 +15,7 @@ import 'support.dart';
 
 class _Device(final VaultFiles files) implements DeviceAccess {
   LockAfter policy = LockAfter.minute;
+  bool keychainAvailable = true;
   bool verified = false;
   int reads = 0;
   int prompts = 0;
@@ -32,7 +33,16 @@ class _Device(final VaultFiles files) implements DeviceAccess {
   }
 
   @override
-  Future<LockAfter> readPolicy() async => policy;
+  Future<LockAfter> readPolicy() async {
+    if (!keychainAvailable) {
+      throw PlatformException(
+        code: 'Unexpected security result code',
+        details: -25308,
+      );
+    }
+    return policy;
+  }
+
   @override
   Future<bool> authenticate(String reason) async {
     prompts++;
@@ -83,6 +93,20 @@ void main() {
       expect(device.reads, 0);
     },
   );
+
+  testWidgets('a protected Keychain retry still requires app unlock', (
+    tester,
+  ) async {
+    device.keychainAvailable = false;
+    await session.start();
+    expect(session.status, VaultStatus.keychainUnavailable);
+    device.keychainAvailable = true;
+    session.lifecycle(.resumed);
+    await tester.pump();
+    expect(session.status, VaultStatus.locked);
+    expect(device.prompts, 0);
+    expect(device.reads, 0);
+  });
 
   test('changing the lock policy requires successful verification, including disabling it', () async {
     device.policy = LockAfter.off;
