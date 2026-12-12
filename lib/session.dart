@@ -6,12 +6,14 @@ import 'package:cupertino_ui/cupertino_ui.dart';
 import 'platform/device.dart';
 import 'repository.dart';
 import 'platform/sync.dart';
+import 'storage/vault_files.dart';
 
 enum VaultStatus() {
   opening,
   locked,
   ready,
   unavailable,
+  locationBlocked,
 }
 
 /// Owns the database lifetime. A lock invalidates ongoing opens and destroys
@@ -73,6 +75,8 @@ class VaultSession(final Future<DeviceAccess> Function() _prepare)
       status = .ready;
       if (appleServices) sync = VaultSync(_repository!, AppleCloud())..start();
       unawaited(refreshPasskeys());
+    } on VaultLocationError {
+      if (_generation == generation) status = .locationBlocked;
     } catch (_) {
       if (_generation == generation) status = .unavailable;
     } finally {

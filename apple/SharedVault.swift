@@ -18,10 +18,10 @@ enum SharedVault {
         return value
     }
 
-    static func directory() throws -> URL {
+    static func directory(shared: Bool = connected) throws -> URL {
         let manager = FileManager.default
         let base: URL
-        if connected {
+        if shared {
             guard let url = manager.containerURL(
                 forSecurityApplicationGroupIdentifier: "group.odroe.ootp.authenticator"
             ) else { throw VaultFailure.unavailable }

@@ -101,9 +101,14 @@ class const _Gate() extends StatelessWidget {
                                     'Use your device to unlock Open Authenticator.',
                                     '通过系统身份验证打开 Open Authenticator。',
                                   ))
+                          : session.status == .locationBlocked
+                          ? context.t(
+                              'The private and shared vault locations could not be reconciled. Keep both copies. Use the original signed version with the same App Group and Keychain access.',
+                              '无法确认本机和共享密码库的位置。请保留两处数据，使用有相同应用组和钥匙串访问权限的原签名版本。',
+                            )
                           : context.t(
-                              'Your vault could not be opened or verified. Unlock your device and try again. Keep the app and its data installed.',
-                              '无法读取或验证数据。请解锁设备后重试，保留应用和原有数据。',
+                              'Could not verify this vault or finish importing older accounts. Unlock your device and retry. Do not uninstall or clear app data.',
+                              '无法验证密码库或完成旧账号迁移。请解锁设备后重试，切勿卸载应用或清除数据。',
                             ),
                       textAlign: TextAlign.center,
                       style: context.type(16, color: context.muted),

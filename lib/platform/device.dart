@@ -63,6 +63,7 @@ class Device._(
     final directory = settings == null
         ? Directory('${(await getApplicationSupportDirectory()).path}/Vault')
         : Directory(settings['path'] as String);
+    final privatePath = settings?['privatePath'] as String?;
     return Device._(
       VaultFiles(
         directory,
@@ -72,32 +73,55 @@ class Device._(
               ? Directory.systemTemp
               : null,
         ),
+        privateDirectory: privatePath == null ? null : Directory(privatePath),
       ),
-      FlutterSecureStorage(
-        aOptions: const AndroidOptions(
-          resetOnError: false,
-          storageNamespace: 'vault',
-        ),
-        iOptions: IOSOptions(
-          accountName: _service,
-          groupId: group,
-          accessibility: .unlocked_this_device,
-        ),
-        mOptions: MacOsOptions(
-          accountName: _service,
-          groupId: group,
-          accessibility: .unlocked_this_device,
-          usesDataProtectionKeychain: group != null,
-        ),
-      ),
+      _storage(group),
       group != null,
       settings?['passkeys'] == 'available',
     );
   }
 
+  static FlutterSecureStorage _storage(String? group) => FlutterSecureStorage(
+    aOptions: const AndroidOptions(
+      resetOnError: false,
+      storageNamespace: 'vault',
+    ),
+    iOptions: IOSOptions(
+      accountName: _service,
+      groupId: group,
+      accessibility: .unlocked_this_device,
+    ),
+    mOptions: MacOsOptions(
+      accountName: _service,
+      groupId: group,
+      accessibility: .unlocked_this_device,
+      usesDataProtectionKeychain: group != null,
+    ),
+  );
+
+  // macOS ad-hoc builds use the login keychain. A provisioned build needs
+  // the shared data-protection keychain. Never overwrite a different key.
+  Future<String?> _read(String name) async {
+    final current = await _keys.read(key: name);
+    if (!files.adopting) return current;
+    final original = await _storage(null).read(key: name);
+    if (original == null || current != null && original != current) {
+      throw const VaultLocationError();
+    }
+    if (current == null) await _save(name, original);
+    return original;
+  }
+
+  Future<void> _save(String name, String value) async {
+    await _keys.write(key: name, value: value);
+    if (await _keys.read(key: name) != value)
+      throw StateError('Keychain verification failed.');
+  }
+
   @override
   Future<LockAfter> readPolicy() async {
-    final value = await _keys.read(key: _policy);
+    files.checkLocation();
+    final value = await _read(_policy);
     if (value != null) return LockAfter.values.byName(value);
     if (files.exists) throw StateError('Missing unlock policy.');
     await savePolicy(.off);
@@ -105,12 +129,7 @@ class Device._(
   }
 
   @override
-  Future<void> savePolicy(LockAfter policy) async {
-    await _keys.write(key: _policy, value: policy.name);
-    if (await _keys.read(key: _policy) != policy.name) {
-      throw StateError('Unable to persist the lock policy.');
-    }
-  }
+  Future<void> savePolicy(LockAfter policy) => _save(_policy, policy.name);
 
   @override
   Future<bool> authenticate(String reason) async {
@@ -125,7 +144,7 @@ class Device._(
 
   @override
   Future<String> databaseKey() async {
-    final existing = await _keys.read(key: _key);
+    final existing = await _read(_key);
     if (existing != null) return existing;
     if (files.exists) throw StateError('Vault key unavailable.');
     final source = Random.secure();
@@ -133,9 +152,7 @@ class Device._(
       32,
       (_) => source.nextInt(256).toRadixString(16).padLeft(2, '0'),
     ).join();
-    await _keys.write(key: _key, value: key);
-    if (await _keys.read(key: _key) != key)
-      throw StateError('Key verification failed.');
+    await _save(_key, key);
     return key;
   }
 

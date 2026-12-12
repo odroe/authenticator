@@ -165,6 +165,32 @@ void main() {
     expect(source('hive').existsSync(), isTrue);
   });
 
+  test('switching to an Apple App Group keeps the encrypted history and refuses an empty downgrade', () async {
+    final local = filesFor(dir);
+    final previous = await local.open(testKey);
+    final account = fixtureAccount('Example').copyWith(password: 'example');
+    previous.insertNewBatch({'a': account});
+    final remote = previous.pendingRecords.keys.single;
+    previous.close();
+    final shared = VaultFiles(
+      Directory('${dir.path}/group'),
+      local.legacy,
+      privateDirectory: local.directory,
+    );
+    await expectLater(shared.open('f' * 64), throwsA(anything));
+    expect(local.exists, isTrue);
+    expect(shared.exists, isFalse);
+    final moved = await shared.open(testKey);
+    expect(moved.get('a'), account);
+    expect(moved.pendingRecords.keys.single, remote);
+    moved.close();
+    expect(local.exists, isFalse);
+    await expectLater(local.open(testKey), throwsA(isA<VaultLocationError>()));
+    await shared.database.copy(local.database.path);
+    await expectLater(shared.open(testKey), throwsA(isA<VaultLocationError>()));
+    expect(local.exists && shared.exists, isTrue);
+  });
+
   test('an orphaned migration copy blocks creation, then only known files are cleaned after verification', () async {
     final temp = await Directory('${dir.path}/temporary').create();
     final copy = await Directory('${temp.path}/auth-hive-read-aBcDeF').create();

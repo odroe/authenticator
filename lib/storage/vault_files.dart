@@ -10,11 +10,43 @@ import 'legacy_source.dart';
 
 /// The final file name is the commit point. No plaintext file is modified
 /// before the encrypted database has been closed, reopened and compared.
-class VaultFiles(final Directory directory, final LegacySource legacy) {
+class VaultFiles(
+  final Directory directory,
+  final LegacySource legacy, {
+  final Directory? privateDirectory,
+}) {
   File get database => File('${directory.path}/vault.db');
   bool get exists => database.existsSync();
+  File get _marker =>
+      File('${(privateDirectory ?? directory).path}/uses-app-group');
+  File get _previous => File('${privateDirectory!.path}/vault.db');
+  bool get adopting => privateDirectory != null && _previous.existsSync();
+
+  /// A local build cannot see the shared container. Remember a successful
+  /// switch in the private sandbox so downgrading cannot open an empty vault.
+  void checkLocation() {
+    if (adopting && exists) throw const VaultLocationError();
+    if (_marker.existsSync() &&
+        (privateDirectory == null || !exists && !adopting)) {
+      throw const VaultLocationError();
+    }
+  }
 
   Future<AccountStore> open(String key) async {
+    checkLocation();
+    if (adopting) {
+      // Recover the rollback journal and verify the old encrypted file before
+      // the atomic move. Keep all identifiers, sync state and ordering intact.
+      final previous = AccountStore.open(_previous.path, key);
+      try {
+        previous.accounts;
+      } finally {
+        previous.close();
+      }
+      await directory.create(recursive: true);
+      await _marker.create();
+      await _previous.rename(database.path);
+    }
     if (!exists) {
       await directory.create(recursive: true);
       final originals = legacy.artifacts;
@@ -41,6 +73,8 @@ class VaultFiles(final Directory directory, final LegacySource legacy) {
     }
     final store = AccountStore.open(database.path, key);
     try {
+      if (privateDirectory != null && !_marker.existsSync())
+        await _marker.create();
       final cleanup = store.setting('cleanup');
       if (cleanup != null && cleanup != '[]') {
         try {
@@ -85,3 +119,5 @@ class VaultFiles(final Directory directory, final LegacySource legacy) {
     }
   }
 }
+
+class const VaultLocationError() implements Exception;

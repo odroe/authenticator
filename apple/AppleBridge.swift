@@ -60,6 +60,7 @@ final class AppleBridge: NSObject {
                 case "configuration":
                     var values = ["path": try SharedVault.directory().path]
                     if SharedVault.connected {
+                        values["privatePath"] = try SharedVault.directory(shared: false).path
                         values["group"] = try SharedVault.group()
                         if #available(iOS 17, macOS 14, *) { values["passkeys"] = "available" }
                     }
