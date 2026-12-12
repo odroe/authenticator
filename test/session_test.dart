@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:authenticator/app.dart';
 import 'package:authenticator/home/account_editor.dart';
+import 'package:authenticator/home/passkeys.dart';
 import 'package:authenticator/platform/device.dart';
 import 'package:authenticator/session.dart';
 import 'package:authenticator/storage/vault_files.dart';
@@ -18,10 +19,12 @@ class _Device(final VaultFiles files) implements DeviceAccess {
   int reads = 0;
   int prompts = 0;
   Completer<bool>? prompt;
+  List<Passkey> keys = [];
+  Completer<List<Passkey>>? pendingKeys;
   @override
   bool get appleServices => false;
   @override
-  bool get supportsPasskeys => false;
+  bool get supportsPasskeys => keys.isNotEmpty;
   @override
   Future<String> databaseKey() async {
     reads++;
@@ -40,10 +43,11 @@ class _Device(final VaultFiles files) implements DeviceAccess {
   @override
   Future<void> savePolicy(LockAfter value) async => policy = value;
   @override
-  Future<List<Passkey>> passkeys() async => [];
+  Future<List<Passkey>> passkeys() => pendingKeys?.future ?? Future.value(keys);
   @override
-  Future<void> deletePasskey(String id) async =>
-      throw UnsupportedError('not available');
+  Future<void> deletePasskey(String id) async {
+    keys = keys.where((item) => item.id != id).toList();
+  }
 }
 
 void main() {
@@ -93,6 +97,47 @@ void main() {
     expect(session.status, VaultStatus.locked);
     expect(session.repository, isNull);
   });
+
+  testWidgets(
+    'link a device passkey, then remove it without losing the login',
+    (tester) async {
+      screen(tester, 390, 820);
+      const item = Passkey('opaque', 'example.invalid', 'mira');
+      device.keys = [item];
+      device.verified = true;
+      await tester.runAsync(() => session.start(reason: 'test'));
+      await tester.pumpWidget(Application(session));
+      await tester.pumpAndSettle();
+      expect(find.byIcon(CupertinoIcons.trash), findsNothing);
+      await tapText(tester, item.domain);
+      await tapText(tester, 'Create linked login');
+      expect(field('Username'), findsNothing);
+      await tester.enterText(field('Service'), 'Northwind');
+      await tester.enterText(field('Password'), 'synthetic');
+      await tapText(tester, 'Save');
+      final login = session.repository!.values.single;
+      expect(login.identity, item.identity);
+      expect(find.text('Create linked login'), findsNothing);
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      expect(find.byType(PasskeyRow), findsNothing);
+      expect(find.text('1 item'), findsOneWidget);
+      await tapText(tester, 'Northwind');
+      expect(find.byType(PasskeyRow), findsOneWidget);
+      await tapText(tester, item.domain);
+      device.pendingKeys = Completer();
+      final pending = session.refreshPasskeys();
+      await tapText(tester, 'Delete passkey');
+      await tapText(tester, 'Delete passkey');
+      device.pendingKeys!.complete([item]);
+      await pending;
+      await tester.pumpAndSettle();
+      expect(find.byType(PasskeyRow), findsNothing);
+      expect(session.passkeys, isEmpty);
+      expect(session.repository!.values.single, login);
+      await tester.pumpWidget(const SizedBox());
+    },
+  );
 
   testWidgets(
     'Mac menu respects navigation and Command-L closes the active editor',

@@ -6,6 +6,7 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:local_auth/local_auth.dart';
 import 'package:path_provider/path_provider.dart';
 
+import '../entities/account.dart';
 import '../storage/legacy_source.dart';
 import '../storage/vault_files.dart';
 
@@ -22,6 +23,9 @@ class const Passkey(
   final String domain,
   final String username,
 ) {
+  LoginIdentity get identity =>
+      (domain: domain.toLowerCase(), username: username);
+
   factory fromMap(Map data) => Passkey(
     data['id'] as String,
     data['domain'] as String,

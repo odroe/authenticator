@@ -3,8 +3,12 @@ import 'dart:io';
 import 'package:cupertino_ui/cupertino_ui.dart';
 
 import '../platform/device.dart';
+import '../repository.dart';
 import '../session.dart';
+import '../ui/credential_value.dart';
 import '../ui/design.dart';
+import 'account_details.dart';
+import 'account_editor.dart';
 
 class const PasskeyGuide({super.key}) extends StatelessWidget {
   @override
@@ -79,8 +83,26 @@ class const PasskeyGuide({super.key}) extends StatelessWidget {
   }
 }
 
-class const PasskeyRow(final Passkey item, {super.key})
+class const PasskeyRow(final Passkey item, {super.key, final String? origin})
     extends StatelessWidget {
+  @override
+  Widget build(BuildContext context) => Panel(
+    padding: 0,
+    child: OptionRow(
+      CupertinoIcons.person_crop_circle_badge_checkmark,
+      item.domain,
+      subtitle: item.username,
+      action: () =>
+          context.showPage<void>(PasskeyDetails(item, origin: origin)),
+    ),
+  );
+}
+
+class const PasskeyDetails(
+  final Passkey item, {
+  super.key,
+  final String? origin,
+}) extends StatelessWidget {
   Future<void> remove(BuildContext context) async {
     final session = SessionScope.maybeOf(context)!;
     final confirmed = await context.confirm(
@@ -95,6 +117,7 @@ class const PasskeyRow(final Passkey item, {super.key})
     if (!confirmed || !context.mounted) return;
     try {
       await session.deletePasskey(item);
+      if (context.mounted) Navigator.pop(context);
     } catch (_) {
       if (context.mounted)
         await context.alert(context.t('Passkey was not deleted.', '未删除通行密钥。'));
@@ -102,23 +125,86 @@ class const PasskeyRow(final Passkey item, {super.key})
   }
 
   @override
-  Widget build(BuildContext context) => Panel(
-    padding: 0,
-    child: OptionRow(
-      CupertinoIcons.person_crop_circle_badge_checkmark,
-      item.domain,
-      subtitle: item.username,
-      trailing: ActionIcon(
-        CupertinoIcons.trash,
-        context.t(
-          'Delete passkey for ${item.username}',
-          '删除 ${item.username} 的通行密钥',
-        ),
-        () => remove(context),
-        color: context.danger,
+  Widget build(BuildContext context) {
+    final session = SessionScope.maybeOf(context)!;
+    final title = context.t('Passkey', '通行密钥');
+    if (!session.passkeys.any((p) => p.id == item.id)) {
+      return FormPage(title, [
+        Message(context.t('This passkey is unavailable.', '此通行密钥暂不可用。')),
+        if (session.passkeyError)
+          PrimaryButton(context.t('Retry', '重试'), session.refreshPasskeys),
+      ]);
+    }
+    final identity = item.identity;
+    final linked = AccountScope.of(context).entries
+        .where((entry) => entry.value.identity == identity)
+        .toList();
+    return FormPage(title, [
+      const SizedBox(height: 18),
+      Icon(
+        CupertinoIcons.person_crop_circle_badge_checkmark,
+        size: 52,
+        color: context.accent,
       ),
-    ),
-  );
+      const SizedBox(height: 12),
+      Text(
+        context.t('On this device only', '仅限此设备'),
+        style: context.type(20, weight: .w600),
+        textAlign: TextAlign.center,
+      ),
+      const SizedBox(height: 18),
+      Panel(
+        padding: 6,
+        child: Column(
+          children: [
+            CredentialValue(context.t('Website', '网站'), item.domain),
+            CredentialValue(context.t('Username', '用户名'), item.username),
+          ],
+        ),
+      ),
+      Heading(context.t('Linked logins', '关联登录账号')),
+      Panel(
+        padding: 0,
+        child: Column(
+          children: [
+            if (linked.isEmpty)
+              OptionRow(
+                CupertinoIcons.plus_circle,
+                context.t('Create linked login', '创建关联登录账号'),
+                subtitle: context.t(
+                  'Add a password, codes or notes for this account.',
+                  '为此账号补充密码、验证码或备注。',
+                ),
+                action: () =>
+                    context.showPage<String>(AccountEditor(identity: identity)),
+              ),
+            for (final entry in linked)
+              OptionRow(
+                CupertinoIcons.lock,
+                entry.value.title,
+                subtitle: entry.value.subtitle,
+                action: entry.key == origin
+                    ? () => Navigator.pop(context)
+                    : () => context.showPage<void>(AccountDetails(entry.key)),
+              ),
+          ],
+        ),
+      ),
+      Message(
+        context.t(
+          'A login with this website and username shows the passkey alongside your other credentials. Keep another sign-in method before changing devices.',
+          '网站和用户名相同的登录账号会一并显示此通行密钥。更换设备前，请保留其他登录方式。',
+        ),
+      ),
+      CupertinoButton(
+        onPressed: () => remove(context),
+        child: Text(
+          context.t('Delete passkey', '删除通行密钥'),
+          style: context.type(16, color: context.danger),
+        ),
+      ),
+    ]);
+  }
 }
 
 class const PasskeysPage({super.key}) extends StatelessWidget {

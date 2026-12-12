@@ -86,8 +86,8 @@ class const AccountDetails(
   }
 
   Future<void> site(BuildContext context, String website) async {
-    final uri = Uri.parse(website);
-    if (uri.scheme != 'https' || uri.host.isEmpty) return;
+    final uri = loginWebsite(website);
+    if (uri == null) return;
     try {
       if (await launchUrl(uri, mode: .externalApplication)) return;
     } catch (_) {
@@ -108,13 +108,12 @@ class const AccountDetails(
     }
     final entry = AccountEntry(accountKey, account);
     final otp = account.otp;
-    final host = Uri.tryParse(account.website)?.host;
     final session = SessionScope.maybeOf(context);
+    final identity = session?.passkeys.isNotEmpty == true
+        ? account.identity
+        : null;
     final linked =
-        session?.passkeys
-            .where((p) => p.domain == host && p.username == account.name)
-            .toList() ??
-        [];
+        session?.passkeys.where((p) => p.identity == identity).toList() ?? [];
     final actions = Row(
       mainAxisSize: .min,
       children: [
@@ -214,7 +213,7 @@ class const AccountDetails(
         ),
       if (linked.isNotEmpty) ...[
         Heading(context.t('Passkeys on this device', '此设备上的通行密钥')),
-        for (final item in linked) PasskeyRow(item),
+        for (final item in linked) PasskeyRow(item, origin: accountKey),
         Message(
           context.t(
             'Passkeys are stored separately. Deleting a login keeps its passkeys.',

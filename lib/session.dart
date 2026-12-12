@@ -36,6 +36,7 @@ class VaultSession(final Future<DeviceAccess> Function() _prepare)
   Timer? _timeout;
   DateTime? _left;
   int _generation = 0;
+  int _passkeyRequest = 0;
   bool _disposed = false;
 
   Future<void> start({String? reason}) async {
@@ -105,14 +106,15 @@ class VaultSession(final Future<DeviceAccess> Function() _prepare)
 
   Future<void> refreshPasskeys() async {
     if (!supportsPasskeys || status != .ready) return;
-    final generation = _generation;
+    final request = ++_passkeyRequest;
     try {
       final list = await _device!.passkeys();
-      if (_generation != generation) return;
+      if (request != _passkeyRequest) return;
       passkeys = list;
       passkeyError = false;
     } catch (_) {
-      if (_generation != generation) return;
+      if (request != _passkeyRequest) return;
+      passkeys = const [];
       passkeyError = true;
     }
     notifyListeners();
@@ -120,8 +122,13 @@ class VaultSession(final Future<DeviceAccess> Function() _prepare)
 
   Future<void> deletePasskey(Passkey passkey) async {
     if (status != .ready) return;
+    final generation = _generation;
     await _device!.deletePasskey(passkey.id);
-    await refreshPasskeys();
+    if (_generation != generation) return;
+    // A list request started during system authentication can finish later.
+    _passkeyRequest++;
+    passkeys = passkeys.where((p) => p.id != passkey.id).toList();
+    notifyListeners();
   }
 
   void lifecycle(AppLifecycleState state) {
@@ -172,6 +179,7 @@ class VaultSession(final Future<DeviceAccess> Function() _prepare)
 
   void _release() {
     _generation++;
+    _passkeyRequest++;
     _timeout?.cancel();
     sync?.dispose();
     sync = null;

@@ -1,40 +1,12 @@
-import 'dart:io';
-
 import 'package:cupertino_ui/cupertino_ui.dart';
 
-import '../../entities/account.dart';
 import '../../session.dart';
 import '../../ui/design.dart';
 import '../../ui/mark.dart';
 import '../generator.dart';
+import '../library.dart';
 import '../organize.dart';
 import '../settings.dart';
-
-enum Section(final IconData icon, final String english, final String chinese) {
-  all(CupertinoIcons.square_grid_2x2, 'All items', '全部'),
-  favorites(CupertinoIcons.star, 'Favorites', '收藏'),
-  passwords(CupertinoIcons.lock, 'Passwords', '密码'),
-  codes(CupertinoIcons.timer, 'Codes', '验证码'),
-  passkeys(
-    CupertinoIcons.person_crop_circle_badge_checkmark,
-    'Passkeys',
-    '通行密钥',
-  ),
-  recovery(CupertinoIcons.doc_text, 'Recovery codes', '恢复码');
-
-  String title(BuildContext context) => context.t(english, chinese);
-  bool includes(Account item) => switch (this) {
-    all => true,
-    favorites => item.favorite,
-    passwords => item.password.isNotEmpty,
-    codes => item.otp != null,
-    passkeys => false,
-    recovery => item.recoveryCodes.isNotEmpty,
-  };
-
-  static Iterable<Section> get available =>
-      values.where((s) => s != passkeys || !Platform.isAndroid);
-}
 
 class const Sidebar(
   final Section selected,

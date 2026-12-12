@@ -1,6 +1,22 @@
 import 'package:flutter/foundation.dart' show listEquals;
 import 'package:hotp/hotp.dart';
 
+typedef LoginIdentity = ({String domain, String username});
+
+Uri? loginWebsite(String value) {
+  if (value.isEmpty || value.contains(RegExp(r'[\s\\]'))) return null;
+  final uri = Uri.tryParse(value);
+  if (uri == null ||
+      uri.scheme != 'https' ||
+      uri.host.isEmpty ||
+      uri.authority.contains('@') ||
+      uri.hasQuery ||
+      uri.hasFragment) {
+    return null;
+  }
+  return uri;
+}
+
 enum OtpFormat() {
   decimal,
   steam,
@@ -72,6 +88,13 @@ class Account({
   String get title => issuer.isEmpty ? name ?? '' : issuer;
   String? get subtitle => issuer.isEmpty || (name ?? '').isEmpty ? null : name;
   String get label => [title, ?subtitle].join(' · ');
+
+  LoginIdentity? get identity {
+    final user = name;
+    if (user == null || user.isEmpty) return null;
+    final site = loginWebsite(website);
+    return site == null ? null : (domain: site.host, username: user);
+  }
 
   Account copyWith({
     String? issuer,

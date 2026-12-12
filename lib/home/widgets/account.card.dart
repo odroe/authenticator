@@ -65,6 +65,7 @@ class const AccountCard(
   final DateTime Function()? clock,
   final VoidCallback? open,
   final bool selected = false,
+  final bool hasPasskey = false,
   final bool showCode = true,
 }) extends StatelessWidget {
   @override
@@ -125,6 +126,16 @@ class const AccountCard(
             ],
           ),
         ),
+        if (hasPasskey)
+          Padding(
+            padding: const EdgeInsets.only(left: 4),
+            child: Icon(
+              CupertinoIcons.person_crop_circle_badge_checkmark,
+              size: 18,
+              color: context.accent,
+              semanticLabel: context.t('Passkey on this device', '此设备上有通行密钥'),
+            ),
+          ),
         if (account.favorite)
           Padding(
             padding: const EdgeInsets.only(left: 4),

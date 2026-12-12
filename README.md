@@ -17,7 +17,7 @@
 - **Create a password.** Generate one in the editor. A local review finds reused, short and single-character passwords without sending them to a remote service.
 - **Set up verification.** Scan a QR code, choose an image, paste a setup link or enter the key. Review TOTP, HOTP or Steam Guard settings before saving. Google Authenticator transfers and guided Microsoft account setup are supported.
 - **Keep recovery codes separate from daily use.** Copying leaves the code intact. Mark it used after the service accepts it.
-- **Use a passkey.** In a provisioned Apple build, enable Open Authenticator in AutoFill, then create a passkey from the website or app. The key stays on that device. Matching website and username link it to a login.
+- **Use a passkey.** In a provisioned Apple build, enable Open Authenticator in AutoFill, then create a passkey from the website or app. Open its details to see linked logins or create one with the same site and username. The private key stays on that device.
 
 ## Platform support
 

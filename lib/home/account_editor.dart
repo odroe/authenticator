@@ -7,8 +7,11 @@ import '../ui/disclosure.dart';
 import 'generator.dart';
 import 'recovery.dart';
 
-class const AccountEditor({super.key, final AccountEntry? entry})
-    extends StatefulWidget {
+class const AccountEditor({
+  super.key,
+  final AccountEntry? entry,
+  final LoginIdentity? identity,
+}) extends StatefulWidget {
   @override
   State<AccountEditor> createState() => _AccountEditorState();
 }
@@ -16,7 +19,16 @@ class const AccountEditor({super.key, final AccountEntry? entry})
 class _AccountEditorState()
     extends State<AccountEditor>
     with TemporaryDisclosure {
-  late final original = widget.entry?.value ?? Account(issuer: '');
+  late final original =
+      widget.entry?.value ??
+      switch (widget.identity) {
+        null => Account(issuer: ''),
+        final identity => Account(
+          issuer: identity.domain,
+          name: identity.username,
+          website: 'https://${identity.domain}',
+        ),
+      };
   late final service = TextEditingController(text: original.issuer);
   late final username = TextEditingController(text: original.name);
   late final website = TextEditingController(text: original.website);
@@ -59,7 +71,7 @@ class _AccountEditorState()
 
   Future<void> save() async {
     final issuer = service.text.trim();
-    final name = username.text.trim();
+    final name = widget.identity?.username ?? username.text.trim();
     if (issuer.isEmpty && name.isEmpty) {
       return context.alert(
         context.t('Enter a service or username.', '请输入服务或用户名。'),
@@ -68,14 +80,8 @@ class _AccountEditorState()
     final site = website.text.trim();
     String url = '';
     if (site.isNotEmpty) {
-      final uri = Uri.tryParse(site.contains('://') ? site : 'https://$site');
-      if (uri == null ||
-          uri.scheme != 'https' ||
-          uri.host.isEmpty ||
-          uri.userInfo.isNotEmpty ||
-          site.contains(RegExp(r'[\s\\]')) ||
-          uri.hasQuery ||
-          uri.hasFragment) {
+      final uri = loginWebsite(site.contains('://') ? site : 'https://$site');
+      if (uri == null) {
         return context.alert(
           context.t('Check the website', '请检查网站地址'),
           context.t(
@@ -167,12 +173,28 @@ class _AccountEditorState()
           hint: context.t('App or website', '应用或网站名称'),
           maxLength: 1024,
         ),
-        Field(
-          context.t('Username', '用户名'),
-          username,
-          hint: context.t('Email or login name', '邮箱或登录名'),
-          maxLength: 1024,
-        ),
+        if (widget.identity case final identity?) ...[
+          Panel(
+            padding: 0,
+            child: OptionRow(
+              CupertinoIcons.person_crop_circle_badge_checkmark,
+              identity.domain,
+              subtitle: identity.username,
+            ),
+          ),
+          Message(
+            context.t(
+              'This login uses the same site and username. Its passkey stays on this device.',
+              '登录账号将使用相同的网站和用户名，通行密钥仍仅保存在此设备。',
+            ),
+          ),
+        ] else
+          Field(
+            context.t('Username', '用户名'),
+            username,
+            hint: context.t('Email or login name', '邮箱或登录名'),
+            maxLength: 1024,
+          ),
         Field(
           context.t('Password', '密码'),
           password,
@@ -207,12 +229,13 @@ class _AccountEditorState()
           ),
         ),
         const SizedBox(height: 12),
-        Field(
-          context.t('Website', '网站'),
-          website,
-          hint: 'example.com',
-          keyboardType: TextInputType.url,
-        ),
+        if (widget.identity == null)
+          Field(
+            context.t('Website', '网站'),
+            website,
+            hint: 'example.com',
+            keyboardType: TextInputType.url,
+          ),
         if (original.otp != null) ...[
           Panel(
             padding: 0,

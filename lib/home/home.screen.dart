@@ -1,6 +1,5 @@
 import 'package:cupertino_ui/cupertino_ui.dart';
 
-import '../platform/device.dart';
 import '../repository.dart';
 import '../session.dart';
 import '../ui/commands.dart';
@@ -9,6 +8,7 @@ import '../ui/mark.dart';
 import 'account_details.dart';
 import 'add.dart';
 import 'generator.dart';
+import 'library.dart';
 import 'organize.dart';
 import 'passkeys.dart';
 import 'scan.screen.dart';
@@ -84,40 +84,21 @@ class _HomeScreenState() extends State<HomeScreen> {
   Widget build(BuildContext context) {
     final repo = AccountScope.of(context);
     final session = SessionScope.maybeOf(context);
-    final query = search.text.trim().toLowerCase();
-    final tokens = query.split(RegExp(r'\s+'));
-    bool matches(String text) =>
-        query.isEmpty || tokens.every(text.toLowerCase().contains);
-    final counts = {for (final item in Section.values) item: 0};
-    final entries = <AccountEntry>[];
-    final linked = <(String, String)>{};
-    for (final entry in repo.entries) {
-      final item = entry.value;
-      for (final s in Section.values) {
-        if (s.includes(item)) counts[s] = counts[s]! + 1;
-      }
-      if (item.website.isNotEmpty && item.name != null) {
-        linked.add((Uri.parse(item.website).host, item.name!));
-      }
-      if (section.includes(item) &&
-          matches('${item.title} ${item.subtitle ?? ''} ${item.website}'))
-        entries.add(entry);
-    }
-    final passkeys = <Passkey>[];
-    for (final key in session?.passkeys ?? const <Passkey>[]) {
-      counts[Section.passkeys] = counts[Section.passkeys]! + 1;
-      final standalone = !linked.contains((key.domain, key.username));
-      if (standalone) counts[Section.all] = counts[Section.all]! + 1;
-      if ((section == .passkeys || section == .all && standalone) &&
-          matches('${key.domain} ${key.username}'))
-        passkeys.add(key);
-    }
-
+    final query = search.text.trim();
+    final wide = MediaQuery.sizeOf(context).width >= 980 && !context.large;
+    final library = Library.filter(
+      repo.entries,
+      session?.passkeys ?? const [],
+      section: section,
+      query: query,
+      sidebar: wide,
+    );
+    final Library(:entries, :passkeys, :counts, :length) = library;
     final empty = counts[Section.all] == 0 && section == .all && query.isEmpty;
-    final current = entries.any((entry) => entry.key == selected)
+    final current =
+        selected != null && entries.any((entry) => entry.key == selected)
         ? selected
         : entries.firstOrNull?.key;
-    final wide = MediaQuery.sizeOf(context).width >= 980 && !context.large;
     final detail = split && current != null;
     final canReorder = repo.length > 1 && query.isEmpty && section == .all;
     final showSearch = !empty && (counts[Section.all]! > 0 || query.isNotEmpty);
@@ -238,7 +219,12 @@ class _HomeScreenState() extends State<HomeScreen> {
                       resetScroll();
                     },
                     onSubmitted: (_) {
-                      if (current != null) open(current);
+                      if (current != null) {
+                        open(current);
+                      } else if (passkeys.isNotEmpty) {
+                        focus.unfocus();
+                        context.showPage<void>(PasskeyDetails(passkeys.first));
+                      }
                     },
                   ),
                 ],
@@ -345,8 +331,8 @@ class _HomeScreenState() extends State<HomeScreen> {
                     Expanded(
                       child: Text(
                         context.t(
-                          '${entries.length + passkeys.length} ${entries.length + passkeys.length == 1 ? 'item' : 'items'}',
-                          '共 ${entries.length + passkeys.length} 项',
+                          '${length} ${length == 1 ? 'item' : 'items'}',
+                          '共 ${length} 项',
                         ),
                         style: context.caption,
                       ),
@@ -367,7 +353,7 @@ class _HomeScreenState() extends State<HomeScreen> {
             SliverPadding(
               padding: const EdgeInsets.symmetric(horizontal: 16),
               sliver: SliverList.builder(
-                itemCount: entries.length + passkeys.length,
+                itemCount: length,
                 itemBuilder: (context, index) {
                   if (index >= entries.length)
                     return Padding(
@@ -381,6 +367,7 @@ class _HomeScreenState() extends State<HomeScreen> {
                     child: AccountCard(
                       entry.value,
                       accountKey: entry.key,
+                      hasPasskey: library.linked.contains(entry.key),
                       selected: detail && current == entry.key,
                       showCode: !detail || section == .codes,
                       open: () => open(entry.key),
