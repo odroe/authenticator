@@ -29,5 +29,18 @@ struct ProtocolChecks {
         let code = try token.code(at: Date(timeIntervalSince1970: 59))
         precondition(code == "94287082")
         print("Verified attestation, ES256 assertion, relying party binding and RFC 6238.")
+
+        if let path = CommandLine.arguments.dropFirst().first {
+            let file = URL(fileURLWithPath: path)
+            let key = String(repeating: "0123456789abcdef", count: 4)
+            let found = try Login.read(file: file, key: key, hosts: [domain])
+            precondition(found.count == 1 && found[0].name == "mira" && found[0].password == "synthetic")
+            let filled = try found[0].otp?.code(at: Date(timeIntervalSince1970: 59))
+            precondition(filled == code)
+            let wrongKey = String(repeating: "0", count: 64)
+            let rejected = try? Login.read(file: file, key: wrongKey, hosts: [domain])
+            precondition(rejected == nil)
+            print("Verified Dart to Swift SQLCipher interoperability, exact host selection and wrong-key rejection.")
+        }
     }
 }

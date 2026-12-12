@@ -27,14 +27,26 @@ struct Login: Decodable {
         var result: CFTypeRef?
         guard SecItemCopyMatching(query as CFDictionary, &result) == errSecSuccess,
               let data = result as? Data,
-              let key = String(data: data, encoding: .utf8),
-              key.count == 64, key.allSatisfy({ $0.isHexDigit && $0.isASCII }) else {
+              let key = String(data: data, encoding: .utf8) else {
             throw VaultFailure.unavailable
         }
         let file = try SharedVault.directory().appendingPathComponent("vault.db")
+        return try read(file: file, key: key, hosts: hosts)
+    }
+
+    static func read(file: URL, key: String, hosts: Set<String>) throws -> [Login] {
+        guard key.utf8.count == 64, key.allSatisfy({ $0.isHexDigit && $0.isASCII }) else {
+            throw VaultFailure.damaged
+        }
         var db: OpaquePointer?
         defer { sqlite3_close_v2(db) }
-        guard sqlite3_open_v2(file.path, &db, SQLITE_OPEN_READONLY, nil) == SQLITE_OK,
+        guard sqlite3_open_v2(file.path, &db, SQLITE_OPEN_READONLY, nil) == SQLITE_OK else {
+            throw VaultFailure.unavailable
+        }
+        var version: OpaquePointer?
+        defer { sqlite3_finalize(version) }
+        guard sqlite3_prepare_v2(db, "PRAGMA cipher_version", -1, &version, nil) == SQLITE_OK,
+              sqlite3_step(version) == SQLITE_ROW,
               sqlite3_exec(db, "PRAGMA key = \"x'\(key)'\"", nil, nil, nil) == SQLITE_OK else {
             throw VaultFailure.unavailable
         }
