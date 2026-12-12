@@ -1,11 +1,9 @@
-import 'dart:io';
-
 import 'package:cupertino_ui/cupertino_ui.dart';
-import 'package:flutter/services.dart';
 
 import '../platform/device.dart';
 import '../repository.dart';
 import '../session.dart';
+import '../ui/commands.dart';
 import '../ui/design.dart';
 import '../ui/mark.dart';
 import 'account_details.dart';
@@ -132,20 +130,20 @@ class _HomeScreenState() extends State<HomeScreen> {
       }
     }
 
-    final shortcuts = <LogicalKeyboardKey, VoidCallback>{
+    final shortcuts = <VaultCommand, VoidCallback>{
       if (showSearch)
-        LogicalKeyboardKey.keyF: () {
+        VaultCommand.find: () {
           resetScroll();
           WidgetsBinding.instance.addPostFrameCallback((_) {
             if (mounted) focus.requestFocus();
           });
           WidgetsBinding.instance.scheduleFrame();
         },
-      LogicalKeyboardKey.keyN: () => add(),
-      LogicalKeyboardKey.keyG: () =>
+      VaultCommand.add: () => add(),
+      VaultCommand.generate: () =>
           context.showPage<void>(const GeneratorPage()),
-      LogicalKeyboardKey.comma: settings,
-      LogicalKeyboardKey.keyL: lock,
+      VaultCommand.settings: settings,
+      VaultCommand.lock: lock,
     };
     final list = CustomScrollView(
       controller: scroll,
@@ -420,17 +418,9 @@ class _HomeScreenState() extends State<HomeScreen> {
       ],
     );
 
-    return CallbackShortcuts(
-      bindings: {
-        for (final entry in shortcuts.entries)
-          SingleActivator(
-            entry.key,
-            meta: Platform.isMacOS,
-            control: !Platform.isMacOS,
-          ): entry.value,
-        if (query.isNotEmpty || section != .all)
-          const SingleActivator(LogicalKeyboardKey.escape): clear,
-      },
+    return VaultShortcuts(
+      shortcuts,
+      clear: query.isNotEmpty || section != .all ? clear : null,
       child: Focus(
         autofocus: true,
         child: CupertinoPageScaffold(

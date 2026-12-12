@@ -7,6 +7,7 @@ import 'package:authenticator/platform/device.dart';
 import 'package:authenticator/session.dart';
 import 'package:authenticator/storage/vault_files.dart';
 import 'package:cupertino_ui/cupertino_ui.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'support.dart';
@@ -92,6 +93,51 @@ void main() {
     expect(session.status, VaultStatus.locked);
     expect(session.repository, isNull);
   });
+
+  testWidgets(
+    'Mac menu respects navigation and Command-L closes the active editor',
+    (tester) async {
+      device.verified = true;
+      await tester.runAsync(() => session.start(reason: 'test'));
+      session.repository!.add(fixtureAccount('Northwind', name: 'Mira'));
+      await tester.pumpWidget(Application(session));
+      await tester.pumpAndSettle();
+      PlatformMenuItem menu(String label) => tester
+          .widget<PlatformMenuBar>(find.byType(PlatformMenuBar))
+          .menus
+          .expand((m) => m.descendants)
+          .firstWhere((m) => m.label == label);
+      final search = menu('Find Account');
+      Actions.invoke(
+        FocusManager.instance.primaryFocus!.context!,
+        search.onSelectedIntent!,
+      );
+      await tester.pumpAndSettle();
+      expect(
+        tester
+            .widget<CupertinoSearchTextField>(
+              find.byType(CupertinoSearchTextField),
+            )
+            .focusNode!
+            .hasFocus,
+        isTrue,
+      );
+      await tester.tap(find.byIcon(CupertinoIcons.pencil));
+      await tester.pumpAndSettle();
+      expect(menu('Add Account…').onSelectedIntent, isNull);
+      expect(menu('Lock Now').onSelected, isNotNull);
+      await tester.enterText(field('Username'), 'unsaved');
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.metaLeft);
+      await tester.sendKeyEvent(LogicalKeyboardKey.keyL);
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.metaLeft);
+      await tester.pumpAndSettle();
+      expect(session.status, VaultStatus.locked);
+      expect(menu('Lock Now').onSelected, isNull);
+      expect(find.byType(AccountEditor, skipOffstage: false), findsNothing);
+      await tester.pumpWidget(const SizedBox());
+    },
+    variant: TargetPlatformVariant.only(TargetPlatform.macOS),
+  );
 
   testWidgets(
     'privacy cover hides semantics, timeout tears down edits, history, undo and the database',

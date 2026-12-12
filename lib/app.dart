@@ -5,6 +5,7 @@ import 'package:flutter_localizations/flutter_localizations.dart'
 import 'home/home.screen.dart';
 import 'repository.dart';
 import 'session.dart';
+import 'ui/commands.dart';
 import 'ui/design.dart';
 import 'ui/mark.dart';
 
@@ -23,7 +24,7 @@ class const _Root() extends StatelessWidget {
     // Separate navigators ensure a relock also discards dialogs, deferred
     // routes, text selection overlays and back navigation to secrets.
     final app = CupertinoApp(
-      key: ObjectKey(repository),
+      navigatorKey: GlobalObjectKey<NavigatorState>(repository ?? session),
       title: 'Open Authenticator',
       debugShowCheckedModeBanner: false,
       theme: const CupertinoThemeData(
@@ -41,25 +42,26 @@ class const _Root() extends StatelessWidget {
         GlobalCupertinoLocalizations.delegate,
       ],
       supportedLocales: const [Locale('en'), Locale('zh')],
-      builder: (context, child) => Stack(
-        fit: StackFit.expand,
-        children: [
-          ExcludeFocus(
-            excluding: session.covered,
-            child: Offstage(offstage: session.covered, child: child),
-          ),
-          if (session.covered)
-            ColoredBox(
-              color: context.paper,
-              child: const Center(child: VaultMark(size: 74)),
+      builder: (context, child) => AppCommands(
+        session,
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            ExcludeFocus(
+              excluding: session.covered,
+              child: Offstage(offstage: session.covered, child: child),
             ),
-        ],
+            if (session.covered)
+              ColoredBox(
+                color: context.paper,
+                child: const Center(child: VaultMark(size: 74)),
+              ),
+          ],
+        ),
       ),
       home: repository == null ? const _Gate() : const HomeScreen(),
     );
-    return repository == null
-        ? app
-        : AccountScope(notifier: repository, child: app);
+    return AccountScope(notifier: repository, child: app);
   }
 }
 
