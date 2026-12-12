@@ -78,6 +78,8 @@ void main() {
     expect(repo.store.setting('cursor'), isNull);
     expect(sync.pending, 1);
     error = '';
+    var refreshes = 0;
+    repo.addListener(() => refreshes++);
     await sync.run();
     expect(sync.error, isNull);
     expect(sync.lastSync, isNotNull);
@@ -86,6 +88,7 @@ void main() {
     expect(cursors, [null, null, null, null, 'updated']);
     expect(enrollments, 2);
     expect(owners, {'original'});
+    expect(refreshes, 0);
     expect(repo.values.single, fixtureAccount('Example'));
   });
 }

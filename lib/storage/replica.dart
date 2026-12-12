@@ -17,11 +17,16 @@ class const ReplicaRecord(
   }
 }
 
-class const SyncConflict(
+class SyncConflict(
   final String key,
   final Account? local,
   final ReplicaRecord remote,
-) {}
+) {
+  // Validate the preview inside the same transaction as the rest of the batch.
+  final Account? incoming = remote.account;
+}
+
+typedef ReplicaUpdates = Map<String, Account?>;
 
 extension VaultReplica on AccountStore {
   String _body(Account? account) =>
@@ -29,20 +34,27 @@ extension VaultReplica on AccountStore {
       ? ''
       : encodeAccount(account);
 
-  /// A HOTP login stays entirely local. If a previously replicated login
-  /// becomes HOTP, remove its old shared version without sending the seed.
+  // New, device-only items have no cloud copy to remove. A previously
+  // replicated login converted to HOTP still needs to send a tombstone.
+  static const _queue = r'''
+    FROM changes LEFT JOIN accounts USING (account_key)
+    WHERE pending = 1 AND (revision IS NOT NULL OR
+      (record IS NOT NULL AND json_extract(record, '$.otp.type') IS NOT 'HOTP'))
+  ''';
+
+  int get pendingCount =>
+      _database.select('SELECT COUNT(*) $_queue').single.values.single as int;
+
   Map<String, ReplicaRecord> get pendingRecords {
     final result = <String, ReplicaRecord>{};
     for (final row in _database.select(
-      'SELECT remote_id, revision, record FROM changes LEFT JOIN accounts USING(account_key) WHERE pending = 1',
+      'SELECT remote_id, revision, record $_queue',
     )) {
       final id = row['remote_id'] as String;
       final record = row['record'] as String?;
       final body = record == null ? '' : _body(decodeAccount(record));
       final revision = row['revision'] as String? ?? '';
-      if (body.isNotEmpty || revision.isNotEmpty) {
-        result[id] = ReplicaRecord(id, revision, body);
-      }
+      result[id] = ReplicaRecord(id, revision, body);
     }
     return result;
   }
@@ -54,7 +66,7 @@ extension VaultReplica on AccountStore {
     );
   }
 
-  void _receive(String key, ReplicaRecord remote) {
+  Account? _receive(String key, ReplicaRecord remote) {
     final account = remote.account;
     if (account == null) {
       _database.execute('DELETE FROM accounts WHERE account_key = ?', [key]);
@@ -67,16 +79,18 @@ extension VaultReplica on AccountStore {
       );
     }
     _ack(key, remote);
+    return account;
   }
 
   /// Compare the *current* content to both the request and the reply. A local
   /// edit made during an upload stays queued with the newly acknowledged base.
-  List<SyncConflict> reconcile(
+  ({List<SyncConflict> conflicts, ReplicaUpdates updates}) reconcile(
     Map<String, ReplicaRecord> sent,
     List<ReplicaRecord> incoming, {
     String? cursor,
   }) => _write(() {
     final conflicts = <SyncConflict>[];
+    final updates = <String, Account?>{};
     final seen = <String>{};
     for (final remote in incoming) {
       if (remote.id.isEmpty ||
@@ -95,12 +109,16 @@ extension VaultReplica on AccountStore {
           remote.id,
           remote.revision,
         ]);
-        _receive(key, remote);
+        final value = _receive(key, remote);
+        if (value != null) updates[key] = value;
         continue;
       }
       final key = row['account_key'] as String;
       final revision = row['revision'] as String?;
-      if (revision == remote.revision) continue;
+      // CloudKit reuses the existing tag when an edit was reverted locally
+      // before upload. A matching reply still acknowledges that queued edit.
+      if (revision == remote.revision && sent[remote.id]?.body != remote.body)
+        continue;
       final current = get(key);
       if (_body(current) == remote.body) {
         _ack(key, remote);
@@ -109,7 +127,7 @@ extension VaultReplica on AccountStore {
       } else if (row['pending'] == 1 || current?.otp?.type == .HOTP) {
         conflicts.add(SyncConflict(key, current, remote));
       } else {
-        _receive(key, remote);
+        updates[key] = _receive(key, remote);
       }
     }
     // Missing records are never interpreted as deletions. Deletion is explicit.
@@ -119,7 +137,7 @@ extension VaultReplica on AccountStore {
     // relaunch until each conflicting version has an explicit disposition.
     if (cursor != null && conflicts.isEmpty) setSetting('cursor', cursor);
     setSetting('lastSync', DateTime.now().toUtc().toIso8601String());
-    return conflicts;
+    return (conflicts: conflicts, updates: updates);
   });
 
   void resolve(SyncConflict conflict, {required bool keepLocal}) => _write(() {

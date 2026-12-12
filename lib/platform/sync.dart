@@ -51,13 +51,12 @@ class VaultSync(final AccountRepository repository, final AppleCloud cloud)
   bool get enabled => _store.setting('sync') == 'on';
   DateTime? get lastSync =>
       DateTime.tryParse(_store.setting('lastSync') ?? '')?.toLocal();
-  int get pending => _store.pendingRecords.length;
+  int get pending => _store.pendingCount;
   bool busy = false;
   String? error;
   List<SyncConflict> conflicts = [];
   Timer? _timer;
   int _generation = 0;
-  bool _applying = false;
   bool _disposed = false;
 
   void start() {
@@ -66,7 +65,7 @@ class VaultSync(final AccountRepository repository, final AppleCloud cloud)
   }
 
   void _changed() {
-    if (_disposed || _applying || !enabled || busy) return;
+    if (_disposed || busy || !enabled) return;
     _schedule(const Duration(seconds: 2));
     notifyListeners();
   }
@@ -123,12 +122,13 @@ class VaultSync(final AccountRepository repository, final AppleCloud cloud)
         sent.values,
       );
       if (generation != _generation) return;
-      conflicts = _store.reconcile(
+      final result = _store.reconcile(
         sent,
         incoming.records,
         cursor: incoming.cursor,
       );
-      if (incoming.records.isNotEmpty) _refresh();
+      conflicts = result.conflicts;
+      repository.applyReplica(result.updates);
     } on PlatformException catch (e) {
       if (generation == _generation) error = e.code;
     } catch (_) {
@@ -148,21 +148,12 @@ class VaultSync(final AccountRepository repository, final AppleCloud cloud)
     }
   }
 
-  void _refresh() {
-    _applying = true;
-    try {
-      repository.refresh();
-    } finally {
-      _applying = false;
-    }
-  }
-
   void resolve(SyncConflict conflict, {required bool keepLocal}) {
     if (busy || !conflicts.contains(conflict))
       throw StateError('Refresh conflicts.');
     _store.resolve(conflict, keepLocal: keepLocal);
     conflicts.remove(conflict);
-    _refresh();
+    if (!keepLocal) repository.applyReplica({conflict.key: conflict.incoming});
     notifyListeners();
     unawaited(run());
   }

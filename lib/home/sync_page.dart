@@ -36,11 +36,9 @@ String syncStatus(BuildContext context, VaultSync sync) {
       '${sync.conflicts.length} conflicts to review',
       '有 ${sync.conflicts.length} 处冲突待处理',
     );
-  if (sync.pending != 0)
-    return context.t(
-      '${sync.pending} changes pending',
-      '${sync.pending} 项更改待同步',
-    );
+  final pending = sync.pending;
+  if (pending != 0)
+    return context.t('$pending changes pending', '$pending 项更改待同步');
   return context.t('On', '已开启');
 }
 
@@ -132,9 +130,7 @@ class const _Conflict(final VaultSync sync, final SyncConflict conflict)
         ? context.t('Keep this device', '保留本机版本')
         : context.t('Keep iCloud', '保留 iCloud 版本');
     final counter = conflict.local?.otp?.type == .HOTP;
-    final deleting = local
-        ? conflict.local == null
-        : conflict.remote.account == null;
+    final deleting = local ? conflict.local == null : conflict.incoming == null;
     final accepted = await context.confirm(
       title: action,
       detail: counter
@@ -185,7 +181,7 @@ class const _Conflict(final VaultSync sync, final SyncConflict conflict)
             ),
           ].join(' · ');
     final a = conflict.local;
-    final b = conflict.remote.account;
+    final b = conflict.incoming;
     final differences = [
       if (a?.password != b?.password) context.t('Password', '密码'),
       if (a?.otp != b?.otp) context.t('Verification code', '验证码'),

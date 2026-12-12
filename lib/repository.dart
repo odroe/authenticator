@@ -108,6 +108,20 @@ class AccountRepository(final AccountStore store) extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Mirror only committed inserts, edits and deletions. Existing positions
+  /// stay stable and new accounts append in the transaction's insertion order.
+  void applyReplica(ReplicaUpdates updates) {
+    if (updates.isEmpty) return;
+    for (final MapEntry(:key, :value) in updates.entries) {
+      if (value == null) {
+        _items.remove(key);
+      } else {
+        _items[key] = value;
+      }
+    }
+    notifyListeners();
+  }
+
   @override
   void dispose() {
     _timer?.cancel();

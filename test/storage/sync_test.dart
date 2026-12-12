@@ -29,7 +29,9 @@ void main() {
   List<SyncConflict> sync(AccountStore store) {
     final sent = store.pendingRecords;
     for (final record in sent.values) {
-      if ((cloud[record.id]?.revision ?? '') == record.revision) {
+      final previous = cloud[record.id];
+      if ((previous?.revision ?? '') == record.revision &&
+          previous?.body != record.body) {
         cloud[record.id] = ReplicaRecord(
           record.id,
           '${++revision}',
@@ -37,11 +39,9 @@ void main() {
         );
       }
     }
-    return store.reconcile(
-      sent,
-      cloud.values.toList(),
-      cursor: 'token-$revision',
-    );
+    return store
+        .reconcile(sent, cloud.values.toList(), cursor: 'token-$revision')
+        .conflicts;
   }
 
   test('two offline replicas converge without replaying HOTP or matching by display name', () async {
@@ -71,6 +71,31 @@ void main() {
     expect(a.get('account')!.name, 'local edit');
     expect(a.get('counter')!.otp!.counter, 4);
     expect(a.pendingRecords, isEmpty);
+  });
+
+  test('reverting a queued edit acknowledges the existing tag and HOTP stays local', () {
+    final login = fixtureAccount('Example');
+    a.insertNewBatch({'item': login});
+    sync(a);
+    sync(b);
+    final before = cloud.values.single.revision;
+    final edited = login.copyWith(favorite: true);
+    a.replaceIfUnchanged('item', login, edited);
+    a.replaceIfUnchanged('item', edited, login);
+    expect(a.pendingCount, 1);
+    sync(a);
+    expect(cloud.values.single.revision, before);
+    expect(a.pendingCount, 0);
+
+    final local = fixtureAccount('Example', counter: 4);
+    a.replaceIfUnchanged('item', login, local);
+    expect(a.pendingRecords.values.single.body, isEmpty);
+    sync(a);
+    sync(b);
+    expect(b.keys, isEmpty);
+    a.replaceIfUnchanged('item', local, local.withOtp(local.otp!.next()));
+    expect(a.get('item')!.otp!.counter, 5);
+    expect(a.pendingCount, 0);
   });
 
   test('edit versus delete waits for an explicit decision, then survives stale delivery', () async {
@@ -107,7 +132,9 @@ void main() {
     cloud[entry.id] = uploaded;
     final local = original.copyWith(issuer: 'New');
     a.replaceIfUnchanged('item', original, local);
-    expect(a.reconcile(sent, [uploaded]), isEmpty);
+    final result = a.reconcile(sent, [uploaded]);
+    expect(result.conflicts, isEmpty);
+    expect(result.updates, isEmpty);
     expect(a.pendingRecords.values.single.revision, 'first');
     sync(b);
     b.replaceIfUnchanged(

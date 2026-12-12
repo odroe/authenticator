@@ -145,11 +145,14 @@ class AccountStore._(final Database _database) {
   void replaceIfUnchanged(String key, Account expected, Account value) =>
       _write(() {
         _expect(key, expected);
+        if (value == expected) return;
         _database.execute(
           'UPDATE accounts SET record = ? WHERE account_key = ?',
           [encodeAccount(value), key],
         );
-        _markChanged(key);
+        if (expected.otp?.type != .HOTP || value.otp?.type != .HOTP) {
+          _markChanged(key);
+        }
       });
 
   List<String> get keys => [
