@@ -33,6 +33,8 @@ enum Section(final IconData icon, final String english, final String chinese) {
       values.where((s) => s != passkeys || !Platform.isAndroid);
 }
 
+typedef LibrarySelection = ({String id, bool isPasskey});
+
 /// Project the unlocked accounts and device passkeys into a single library.
 /// Only public labels participate in search. A linked passkey appears once
 /// under All items and is always findable under Passkeys.
@@ -43,6 +45,19 @@ class Library._(
   final Map<Section, int> counts,
 ) {
   int get length => entries.length + passkeys.length;
+
+  LibrarySelection selectionAt(int index) => index < entries.length
+      ? (id: entries[index].key, isPasskey: false)
+      : (id: passkeys[index - entries.length].id, isPasskey: true);
+
+  int selectedIndex(LibrarySelection? selection) {
+    if (selection == null) return 0;
+    final index = selection.isPasskey
+        ? passkeys.indexWhere((key) => key.id == selection.id)
+        : entries.indexWhere((entry) => entry.key == selection.id);
+    if (index < 0) return 0;
+    return selection.isPasskey ? entries.length + index : index;
+  }
 
   factory filter(
     Iterable<AccountEntry> accounts,

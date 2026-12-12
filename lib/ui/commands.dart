@@ -27,6 +27,7 @@ class const VaultShortcuts(
   final Map<VaultCommand, VoidCallback> commands, {
   required final Widget child,
   final VoidCallback? clear,
+  final ValueChanged<int>? step,
   super.key,
 }) extends StatelessWidget {
   @override
@@ -44,6 +45,10 @@ class const VaultShortcuts(
         for (final entry in commands.entries) entry.key.shortcut: entry.value,
         if (clear != null)
           const SingleActivator(LogicalKeyboardKey.escape): clear!,
+        if (step != null) ...{
+          const SingleActivator(LogicalKeyboardKey.arrowDown): () => step!(1),
+          const SingleActivator(LogicalKeyboardKey.arrowUp): () => step!(-1),
+        },
       },
       child: child,
     ),

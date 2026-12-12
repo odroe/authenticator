@@ -30,7 +30,8 @@ class _HomeScreenState() extends State<HomeScreen> {
   final focus = FocusNode();
   final scroll = ScrollController();
   Section section = .all;
-  ({String id, bool isPasskey})? selected;
+  LibrarySelection? selected;
+  ScrollPositionAlignmentPolicy? reveal;
 
   @override
   void dispose() {
@@ -48,6 +49,7 @@ class _HomeScreenState() extends State<HomeScreen> {
     setState(() {
       section = value;
       selected = null;
+      reveal = null;
     });
     resetScroll();
   }
@@ -104,20 +106,21 @@ class _HomeScreenState() extends State<HomeScreen> {
     );
     final Library(:entries, :passkeys, :counts, :length) = library;
     final empty = counts[Section.all] == 0 && section == .all && query.isEmpty;
-    final selection = selected;
-    final chosenKey = selection != null && selection.isPasskey
-        ? passkeys.where((item) => item.id == selection.id).firstOrNull
+    final index = library.selectedIndex(selected);
+    final current = index < entries.length ? entries[index].key : null;
+    final currentKey = length > 0 && current == null
+        ? passkeys[index - entries.length]
         : null;
-    final current = chosenKey != null
-        ? null
-        : selection != null &&
-              !selection.isPasskey &&
-              entries.any((entry) => entry.key == selection.id)
-        ? selection.id
-        : entries.firstOrNull?.key;
-    final currentKey =
-        chosenKey ?? (current == null ? passkeys.firstOrNull : null);
     final detail = split && length != 0;
+    void move(int delta) {
+      final next = index + delta;
+      if (next < 0 || next >= length) return;
+      setState(() {
+        selected = library.selectionAt(next);
+        reveal = delta < 0 ? .keepVisibleAtStart : .keepVisibleAtEnd;
+      });
+    }
+
     final canReorder = repo.length > 1 && query.isEmpty && section == .all;
     final showSearch = !empty && (counts[Section.all]! > 0 || query.isNotEmpty);
     void lock() {
@@ -233,7 +236,10 @@ class _HomeScreenState() extends State<HomeScreen> {
                       borderRadius: BorderRadius.circular(13),
                     ),
                     onChanged: (_) {
-                      setState(() {});
+                      setState(() {
+                        selected = null;
+                        reveal = null;
+                      });
                       resetScroll();
                     },
                     onSubmitted: (_) {
@@ -372,31 +378,46 @@ class _HomeScreenState() extends State<HomeScreen> {
               padding: const EdgeInsets.symmetric(horizontal: 16),
               sliver: SliverList.builder(
                 itemCount: length,
-                itemBuilder: (context, index) {
-                  if (index >= entries.length) {
-                    final item = passkeys[index - entries.length];
-                    return Padding(
-                      key: ValueKey(item.id),
-                      padding: const EdgeInsets.only(bottom: 10),
-                      child: PasskeyRow(
-                        item,
-                        selected: detail && currentKey == item,
-                        open: () => openPasskey(item),
-                      ),
-                    );
-                  }
-                  final entry = entries[index];
-                  return Padding(
-                    key: ValueKey(entry.key),
-                    padding: const EdgeInsets.only(bottom: 10),
-                    child: AccountCard(
-                      entry.value,
-                      accountKey: entry.key,
-                      hasPasskey: library.linked.contains(entry.key),
-                      selected: detail && current == entry.key,
-                      showCode: !detail || section == .codes,
-                      open: () => open(entry.key),
-                    ),
+                itemBuilder: (_, row) {
+                  final active = detail && index == row;
+                  final entry = row < entries.length ? entries[row] : null;
+                  final item = entry == null
+                      ? passkeys[row - entries.length]
+                      : null;
+                  return Builder(
+                    key: ValueKey(entry?.key ?? item!.id),
+                    builder: (context) {
+                      final policy = reveal;
+                      if (active && policy != null) {
+                        reveal = null;
+                        // Use the row's context, not the entire lazy sliver.
+                        WidgetsBinding.instance.addPostFrameCallback((_) {
+                          if (context.mounted) {
+                            Scrollable.ensureVisible(
+                              context,
+                              alignmentPolicy: policy,
+                            );
+                          }
+                        });
+                      }
+                      return Padding(
+                        padding: const EdgeInsets.only(bottom: 10),
+                        child: entry != null
+                            ? AccountCard(
+                                entry.value,
+                                accountKey: entry.key,
+                                hasPasskey: library.linked.contains(entry.key),
+                                selected: active,
+                                showCode: !detail || section == .codes,
+                                open: () => open(entry.key),
+                              )
+                            : PasskeyRow(
+                                item!,
+                                selected: active,
+                                open: () => openPasskey(item),
+                              ),
+                      );
+                    },
                   );
                 },
               ),
@@ -443,6 +464,7 @@ class _HomeScreenState() extends State<HomeScreen> {
     return VaultShortcuts(
       shortcuts,
       clear: query.isNotEmpty || section != .all ? clear : null,
+      step: detail && !search.value.composing.isValid ? move : null,
       child: Focus(
         autofocus: true,
         child: CupertinoPageScaffold(

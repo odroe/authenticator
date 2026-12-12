@@ -2,71 +2,26 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:authenticator/app.dart';
+import 'package:authenticator/home/account_details.dart';
 import 'package:authenticator/home/account_editor.dart';
 import 'package:authenticator/home/passkeys.dart';
+import 'package:authenticator/home/widgets/account.card.dart';
 import 'package:authenticator/platform/device.dart';
 import 'package:authenticator/session.dart';
-import 'package:authenticator/storage/vault_files.dart';
 import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import 'fixture_device.dart';
 import 'support.dart';
-
-class _Device(final VaultFiles files) implements DeviceAccess {
-  LockAfter policy = LockAfter.minute;
-  bool keychainAvailable = true;
-  bool verified = false;
-  int reads = 0;
-  int prompts = 0;
-  Completer<bool>? prompt;
-  List<Passkey> keys = [];
-  Completer<List<Passkey>>? pendingKeys;
-  @override
-  bool get appleServices => false;
-  @override
-  bool get supportsPasskeys => keys.isNotEmpty;
-  @override
-  Future<String> databaseKey() async {
-    reads++;
-    return testKey;
-  }
-
-  @override
-  Future<LockAfter> readPolicy() async {
-    if (!keychainAvailable) {
-      throw PlatformException(
-        code: 'Unexpected security result code',
-        details: -25308,
-      );
-    }
-    return policy;
-  }
-
-  @override
-  Future<bool> authenticate(String reason) async {
-    prompts++;
-    if (prompt != null) return prompt!.future;
-    return verified;
-  }
-
-  @override
-  Future<void> savePolicy(LockAfter value) async => policy = value;
-  @override
-  Future<List<Passkey>> passkeys() => pendingKeys?.future ?? Future.value(keys);
-  @override
-  Future<void> deletePasskey(String id) async {
-    keys = keys.where((item) => item.id != id).toList();
-  }
-}
 
 void main() {
   late Directory dir;
-  late _Device device;
+  late FixtureDevice device;
   late VaultSession session;
   setUp(() async {
     dir = await Directory.systemTemp.createTemp('session-test-');
-    device = _Device(filesFor(dir));
+    device = FixtureDevice(filesFor(dir));
     session = VaultSession(() async => device);
   });
   tearDown(() async {
@@ -203,6 +158,44 @@ void main() {
       await tester.pumpWidget(const SizedBox());
     },
   );
+
+  testWidgets('arrow keys follow filtered logins into standalone passkeys', (
+    tester,
+  ) async {
+    screen(tester, 1040, 560);
+    device.keys = const [Passkey('key', 'team.invalid', 'mira', backup: .file)];
+    device.verified = true;
+    await tester.runAsync(() => session.start(reason: 'test'));
+    final repo = session.repository!;
+    repo.importNew([
+      fixtureAccount('Personal'),
+      for (var i = 0; i < 12; i++) fixtureAccount('Team $i'),
+    ]);
+    await tester.pumpWidget(Application(session));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(CupertinoSearchTextField), 'team');
+    await tester.pumpAndSettle();
+    for (var i = 0; i < 12; i++) {
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+      await tester.pumpAndSettle();
+    }
+    expect(find.byType(PasskeyDetails), findsOneWidget);
+    expect(
+      tester.getRect(find.byType(PasskeyRow)).bottom,
+      lessThanOrEqualTo(560),
+    );
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowUp);
+    await tester.pumpAndSettle();
+    expect(
+      tester.widget<AccountDetails>(find.byType(AccountDetails)).accountKey,
+      repo.items.keys.last,
+    );
+    final active = find.byWidgetPredicate(
+      (w) => w is AccountCard && w.selected,
+    );
+    expect(tester.getRect(active).top, greaterThanOrEqualTo(0));
+    await tester.pumpWidget(const SizedBox());
+  });
 
   testWidgets('passkey suggestions are refreshed only by explicit request', (
     tester,

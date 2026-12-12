@@ -33,7 +33,7 @@
 
 Local storage uses SQLCipher even with app lock off. Enable **Settings → App lock** to require device authentication. Sync propagates edits and deletions. Keep an independent way to recover each account, especially before replacing a device. Vault sync excludes passkeys, HOTP logins, list order and app lock. [Read about migration, conflicts and key loss](docs/SECURITY.md).
 
-On Mac, use **⌘F** to search, **⌘N** to add, **⌘G** to generate a password, **⌘,** for settings and **⌘L** to lock or set up a lock.
+On Mac, use **⌘F** to search, **⌘N** to add, **⌘G** to generate a password, **⌘,** for settings and **⌘L** to lock or set up a lock. In split view, use **↑** and **↓** to move through filtered logins and passkeys.
 
 ## Build and test
 

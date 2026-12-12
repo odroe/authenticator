@@ -5,7 +5,8 @@ import 'package:authenticator/entities/account.dart';
 import 'package:authenticator/home/account_details.dart';
 import 'package:authenticator/home/home.screen.dart';
 import 'package:authenticator/repository.dart';
-import 'package:authenticator/storage/account_store.dart';
+import 'package:authenticator/platform/device.dart';
+import 'package:authenticator/session.dart';
 import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
@@ -14,17 +15,36 @@ import 'package:flutter_localizations/flutter_localizations.dart'
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
 
-import '../test/support.dart' show publicSeed, testKey;
+import '../test/fixture_device.dart';
+import '../test/support.dart' show filesFor, publicSeed;
 
 void main() {
   IntegrationTestWidgetsFlutterBinding.ensureInitialized();
   testWidgets(
-    'desktop selection and keyboard search use synthetic in-memory records',
+    'desktop selection and keyboard search use an isolated synthetic vault',
     (tester) async {
-      final repo = AccountRepository(
-        AccountStore.open(':memory:', testKey, create: true),
-      );
-      addTearDown(repo.dispose);
+      final dir = await Directory.systemTemp.createTemp('desktop-vault-');
+      addTearDown(() => dir.delete(recursive: true));
+      final device = FixtureDevice(filesFor(dir))
+        ..verified = true
+        ..keys = const [
+          Passkey(
+            'northwind',
+            'northwind.example',
+            'mira@example.net',
+            backup: .file,
+          ),
+          Passkey(
+            'atlas',
+            'atlasstudio.example',
+            'mira@studio.example',
+            backup: .iCloud,
+          ),
+        ];
+      final session = VaultSession(() async => device);
+      addTearDown(session.dispose);
+      await session.start(reason: 'test');
+      final repo = session.repository!;
       final accounts = [
         'Northwind',
         'Atlas Studio',
@@ -54,19 +74,22 @@ void main() {
         await tester.pumpWidget(
           RepaintBoundary(
             key: root,
-            child: AccountScope(
-              notifier: repo,
-              child: CupertinoApp(
-                key: ValueKey(mode),
-                debugShowCheckedModeBanner: false,
-                theme: CupertinoThemeData(brightness: mode),
-                localizationsDelegates: const [
-                  GlobalWidgetsLocalizations.delegate,
-                  GlobalCupertinoLocalizations.delegate,
-                ],
-                locale: Locale(mode == Brightness.light ? 'en' : 'zh'),
-                supportedLocales: const [Locale('en'), Locale('zh')],
-                home: const HomeScreen(),
+            child: SessionScope(
+              notifier: session,
+              child: AccountScope(
+                notifier: repo,
+                child: CupertinoApp(
+                  key: ValueKey(mode),
+                  debugShowCheckedModeBanner: false,
+                  theme: CupertinoThemeData(brightness: mode),
+                  localizationsDelegates: const [
+                    GlobalWidgetsLocalizations.delegate,
+                    GlobalCupertinoLocalizations.delegate,
+                  ],
+                  locale: Locale(mode == Brightness.light ? 'en' : 'zh'),
+                  supportedLocales: const [Locale('en'), Locale('zh')],
+                  home: const HomeScreen(),
+                ),
               ),
             ),
           ),
@@ -101,7 +124,7 @@ void main() {
             image.dispose();
             debugPrint('Saved synthetic preview ${file.path}');
           }
-          await tester.tap(find.text('Atlas Studio'));
+          await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
           await tester.pumpAndSettle();
           expect(
             tester
