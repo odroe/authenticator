@@ -58,4 +58,6 @@ The protocol check opens a synthetic Dart database using the actual extension SQ
 
 **Before a signed release**, use two test devices and disposable credentials. Check first enrollment and missing iCloud Keychain, two-way offline edits, delete versus edit, relaunch during transfer, Apple Account switching, sign-out, timeouts and recovery after connectivity returns. Verify the password and code picker on matching and unrelated sites. Register and use a passkey against a test relying party, cancel authentication, and remove the key. Review Apple privacy disclosures and obtain an independent security review before recommending the build for sole-copy credentials.
 
+The app bundles SQLCipher and implements credential and sync cryptography. Review [Apple's export compliance questions](https://developer.apple.com/help/app-store-connect/manage-app-information/overview-of-export-compliance/) for the actual distribution build. The repository leaves the exemption declaration unset.
+
 [Local protection and recovery](SECURITY.md) · [Project home](../README.md)

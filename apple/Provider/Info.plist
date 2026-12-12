@@ -21,7 +21,7 @@
     <key>VaultServices</key>
     <string>$(VAULT_SERVICES)</string>
     <key>NSFaceIDUsageDescription</key>
-    <string>Verify your identity to use or create credentials.</string>
+    <string>Use Face ID to verify your identity when accessing or changing credentials.</string>
     <key>NSExtension</key>
     <dict>
         <key>NSExtensionPointIdentifier</key>

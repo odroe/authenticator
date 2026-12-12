@@ -2,10 +2,8 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
-	<key>ITSAppUsesNonExemptEncryption</key>
-	<false/>
 	<key>NSFaceIDUsageDescription</key>
-	<string>Use Face ID to unlock your accounts and change app lock settings.</string>
+	<string>Use Face ID to verify your identity when accessing or changing credentials.</string>
 	<key>NSCameraUsageDescription</key>
 	<string>Scan a QR code to add your account.</string>
 	<key>NSHumanReadableCopyright</key>

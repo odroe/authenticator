@@ -30,6 +30,14 @@ void main() {
           website: 'https://another-example.invalid',
           name: 'another-2',
         ),
+        'insecure': account.copyWith(
+          website: 'http://example.invalid',
+          name: 'http',
+        ),
+        'userinfo': account.copyWith(
+          website: 'https://other.invalid@example.invalid',
+          name: 'userinfo',
+        ),
         'labelOnly': account.copyWith(
           website: '',
           issuer: 'example.invalid',

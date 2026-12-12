@@ -15,7 +15,8 @@ private struct PickerView: View {
     let load: () async throws -> [Choice]
     let cancel: () -> Void
     @State private var choices: [Choice]?
-    @State private var message: String?
+    @State private var message: LocalizedStringKey?
+    @State private var query = ""
     @State private var completed = false
 
     var body: some View {
@@ -28,13 +29,22 @@ private struct PickerView: View {
             if let message {
                 Text(message).foregroundStyle(.secondary)
             } else if let choices {
+                let filtered = choices.filter {
+                    query.isEmpty || $0.title.localizedCaseInsensitiveContains(query) ||
+                        $0.detail.localizedCaseInsensitiveContains(query)
+                }
+                if choices.count > 5 {
+                    TextField("Search accounts", text: $query).textFieldStyle(.roundedBorder)
+                }
                 if choices.isEmpty {
-                    Text("No matching login. Add the exact website to your account in Open Authenticator.")
+                    Text("No matching credential. Check the website and account in Open Authenticator.")
                         .foregroundStyle(.secondary)
+                } else if filtered.isEmpty {
+                    Text("No matching accounts.").foregroundStyle(.secondary)
                 }
                 ScrollView {
                     LazyVStack(spacing: 8) {
-                        ForEach(choices) { choice in
+                        ForEach(filtered) { choice in
                             Button {
                                 completed = true
                                 do { try choice.use() }
@@ -42,12 +52,14 @@ private struct PickerView: View {
                             } label: {
                                 HStack(spacing: 14) {
                                     Image(systemName: choice.icon).foregroundColor(.accentColor)
+                                        .accessibilityHidden(true)
                                     VStack(alignment: .leading, spacing: 4) {
                                         Text(choice.title).bold()
                                         Text(choice.detail).foregroundStyle(.secondary)
                                     }
                                     Spacer()
                                     Image(systemName: "chevron.right").foregroundStyle(.secondary)
+                                        .accessibilityHidden(true)
                                 }
                                 .padding().background(.quaternary, in: RoundedRectangle(cornerRadius: 12))
                             }
@@ -63,7 +75,15 @@ private struct PickerView: View {
         }
         .padding(20)
         .task {
-            do { choices = try await load() }
+            do {
+                choices = try await load()
+                try await Task.sleep(nanoseconds: 60_000_000_000)
+                if !completed {
+                    choices = nil
+                    cancel()
+                }
+            }
+            catch is CancellationError { return }
             catch VaultFailure.cancelled { cancel() }
             catch VaultFailure.duplicate { message = "A passkey for this account already exists." }
             catch VaultFailure.unsupported { message = "This request needs a different authentication method." }
@@ -79,7 +99,8 @@ final class CredentialProviderViewController: ASCredentialProviderViewController
             let context = LAContext()
             do {
                 guard try await context.evaluatePolicy(.deviceOwnerAuthentication,
-                    localizedReason: "Unlock credentials in Open Authenticator") else { throw VaultFailure.cancelled }
+                    localizedReason: String(localized: "Unlock credentials in Open Authenticator"))
+                else { throw VaultFailure.cancelled }
             } catch let error as LAError where [.userCancel, .systemCancel, .appCancel].contains(error.code) {
                 throw VaultFailure.cancelled
             }
@@ -123,13 +144,15 @@ final class CredentialProviderViewController: ASCredentialProviderViewController
             guard username == nil || username == item.name, let host = item.host else { return nil }
             if codes {
                 guard #available(iOS 18, macOS 15, *), let token = item.otp, token.canFill else { return nil }
-                return Choice(title: item.title, detail: host, icon: "number.square") { [weak self] in
+                return Choice(title: item.title, detail: String(localized: "Verification code") + " · " + host,
+                              icon: "number.square") { [weak self] in
                     let credential = ASOneTimeCodeCredential(code: try token.code())
                     self?.extensionContext.completeOneTimeCodeRequest(using: credential, completionHandler: nil)
                 }
             }
             guard !item.password.isEmpty else { return nil }
-            return Choice(title: item.title, detail: host, icon: "key.fill") { [weak self] in
+            return Choice(title: item.title, detail: String(localized: "Password") + " · " + host,
+                          icon: "key.fill") { [weak self] in
                 let credential = ASPasswordCredential(user: item.name ?? "", password: item.password)
                 self?.extensionContext.completeRequest(withSelectedCredential: credential, completionHandler: nil)
             }
@@ -195,7 +218,8 @@ final class CredentialProviderViewController: ASCredentialProviderViewController
     private func assertions(domain: String, allowed: [Data], hash: Data, context: LAContext) throws -> [Choice] {
         try Passkey.all().compactMap { key in
             guard key.domain == domain, allowed.isEmpty || allowed.contains(key.credentialID) else { return nil }
-            return Choice(title: key.username, detail: "Passkey · \(domain)", icon: "person.badge.key.fill") { [weak self] in
+            return Choice(title: key.username, detail: String(localized: "Passkey") + " · " + domain,
+                          icon: "person.badge.key.fill") { [weak self] in
                 let response = try WebAuthn.assertion(domain: domain, hash: hash, key: key.privateKey(context: context))
                 let credential = ASPasskeyAssertionCredential(
                     userHandle: key.userHandle, relyingParty: domain, signature: response.signature,
@@ -223,8 +247,10 @@ final class CredentialProviderViewController: ASCredentialProviderViewController
                 return []
             }
             if existing.contains(where: { $0.userHandle == identity.userHandle }) { throw VaultFailure.duplicate }
-            return [Choice(title: "Create passkey on this device", detail: "\(identity.userName) · \(domain)",
+            return [Choice(title: String(localized: "Create a passkey on this device only"),
+                           detail: "\(identity.userName) · \(domain)",
                            icon: "person.badge.key.fill") { [weak self] in
+                guard let self else { throw VaultFailure.cancelled }
                 let key = P256.Signing.PrivateKey()
                 let result = WebAuthn.registration(domain: domain, key: key.publicKey)
                 let passkey = Passkey(domain: domain, username: identity.userName, userHandle: identity.userHandle,
@@ -234,7 +260,7 @@ final class CredentialProviderViewController: ASCredentialProviderViewController
                     relyingParty: domain, clientDataHash: request.clientDataHash,
                     credentialID: result.id, attestationObject: result.object)
                 ASCredentialIdentityStore.shared.saveCredentialIdentities([passkey.identity]) { _, _ in }
-                self?.extensionContext.completeRegistrationRequest(using: credential, completionHandler: nil)
+                self.extensionContext.completeRegistrationRequest(using: credential, completionHandler: nil)
             }]
         }
     }

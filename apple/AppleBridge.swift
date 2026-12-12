@@ -89,7 +89,8 @@ final class AppleBridge: NSObject {
                     guard let id = call.arguments as? String,
                           let item = try Passkey.all().first(where: { $0.id == id }),
                           try await LAContext().evaluatePolicy(.deviceOwnerAuthentication,
-                              localizedReason: "Delete the passkey for \(item.domain)") else { throw VaultFailure.cancelled }
+                              localizedReason: String(localized: "Delete passkey") + " · " + item.domain)
+                    else { throw VaultFailure.cancelled }
                     try item.remove()
                     result(nil)
                 case "enroll" where SharedVault.connected:

@@ -12,10 +12,13 @@ struct Login: Decodable {
     let otp: Token?
 
     var host: String? {
-        URL(string: website)?.host?.lowercased()
+        guard let url = URL(string: website), url.scheme == "https", url.user == nil, url.password == nil else {
+            return nil
+        }
+        return url.host?.lowercased()
     }
 
-    var title: String { [issuer, name].compactMap { $0 }.joined(separator: " • ") }
+    var title: String { [issuer, name].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " • ") }
 
     /// Only the explicitly stored site can supply a credential. A service
     /// label, username or suffix shared by unrelated domains is not a match.

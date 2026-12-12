@@ -31,6 +31,7 @@
 		33CC11132044BFA00003C045 /* MainFlutterWindow.swift in Sources */ = {isa = PBXBuildFile; fileRef = 33CC11122044BFA00003C045 /* MainFlutterWindow.swift */; };
 		3502AEF2B48CB9DFC81CFCFF /* CredentialProvider.appex in Embed App Extensions */ = {isa = PBXBuildFile; fileRef = B5C392A254272C5165CB7A69 /* CredentialProvider.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 		5AAD7E8C34C23754E70B8963 /* Pods_CredentialProvider.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 82841D61D9E89CE9A1F2C256 /* Pods_CredentialProvider.framework */; };
+		5F3149087F1FECE35E91A53C /* Localizable.xcstrings in Resources */ = {isa = PBXBuildFile; fileRef = EEF3685E5E2CBB627143811C /* Localizable.xcstrings */; };
 		5FEA0FED533B116F3890846A /* Pods_RunnerTests.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 4162499E7EBBB7A0709E8D3B /* Pods_RunnerTests.framework */; };
 		67399FD6F40DA80D4E40B645 /* WebAuthn.swift in Sources */ = {isa = PBXBuildFile; fileRef = E9AFC0AF633C688E9C6AB5C7 /* WebAuthn.swift */; };
 		687167C5B0FD29DC8C249376 /* ReadVault.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1BC36DDFE792310BC669B355 /* ReadVault.swift */; };
@@ -38,8 +39,11 @@
 		75B2D578B5F0A5937F7B8FCC /* SharedVault.swift in Sources */ = {isa = PBXBuildFile; fileRef = 052B51E3ED09AA2138F1F999 /* SharedVault.swift */; };
 		7823D9501B33BE0F310ECB47 /* CloudVault.swift in Sources */ = {isa = PBXBuildFile; fileRef = 64B34198E5333DC6348441DD /* CloudVault.swift */; };
 		7A37919929F6B4D4B240765F /* Cocoa.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 4DBB61EC5297F4CD42D4B028 /* Cocoa.framework */; };
+		7F5BE365A6D3268369F605A6 /* InfoPlist.xcstrings in Resources */ = {isa = PBXBuildFile; fileRef = A34C1CAC540018D9AF24EC76 /* InfoPlist.xcstrings */; };
 		8089C703623A0599FAF20901 /* SharedVault.swift in Sources */ = {isa = PBXBuildFile; fileRef = 052B51E3ED09AA2138F1F999 /* SharedVault.swift */; };
+		838C70B7F3328247BD3DC9D1 /* InfoPlist.xcstrings in Resources */ = {isa = PBXBuildFile; fileRef = A34C1CAC540018D9AF24EC76 /* InfoPlist.xcstrings */; };
 		8600A06C9C91D8BFBBD5471E /* CredentialProviderViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9444F2817D315039E10A4C88 /* CredentialProviderViewController.swift */; };
+		A54B3967A4C1FE40E20EE50E /* Localizable.xcstrings in Resources */ = {isa = PBXBuildFile; fileRef = EEF3685E5E2CBB627143811C /* Localizable.xcstrings */; };
 		E070025F338F41B9A44454BD /* Passkeys.swift in Sources */ = {isa = PBXBuildFile; fileRef = CC74C11A65BE52D5189F80BC /* Passkeys.swift */; };
 /* End PBXBuildFile section */
 
@@ -127,10 +131,12 @@
 		94AD6E6D52DBCBE3880CDE4C /* Pods-CredentialProvider.profile.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-CredentialProvider.profile.xcconfig"; path = "Target Support Files/Pods-CredentialProvider/Pods-CredentialProvider.profile.xcconfig"; sourceTree = "<group>"; };
 		9740EEB21CF90195004384FC /* Debug.xcconfig */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text.xcconfig; path = Debug.xcconfig; sourceTree = "<group>"; };
 		9CB19D5F1965ECB19B1B0646 /* Pods-Runner.debug.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-Runner.debug.xcconfig"; path = "Target Support Files/Pods-Runner/Pods-Runner.debug.xcconfig"; sourceTree = "<group>"; };
+		A34C1CAC540018D9AF24EC76 /* InfoPlist.xcstrings */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.json.xcstrings; path = InfoPlist.xcstrings; sourceTree = "<group>"; };
 		B5C392A254272C5165CB7A69 /* CredentialProvider.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = CredentialProvider.appex; sourceTree = BUILT_PRODUCTS_DIR; };
 		CC74C11A65BE52D5189F80BC /* Passkeys.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = Passkeys.swift; sourceTree = "<group>"; };
 		E726C9BF5C8990E6083297FA /* Pods-RunnerTests.release.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-RunnerTests.release.xcconfig"; path = "Target Support Files/Pods-RunnerTests/Pods-RunnerTests.release.xcconfig"; sourceTree = "<group>"; };
 		E9AFC0AF633C688E9C6AB5C7 /* WebAuthn.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = WebAuthn.swift; path = Provider/WebAuthn.swift; sourceTree = "<group>"; };
+		EEF3685E5E2CBB627143811C /* Localizable.xcstrings */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.json.xcstrings; path = Localizable.xcstrings; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -266,6 +272,8 @@
 				9444F2817D315039E10A4C88 /* CredentialProviderViewController.swift */,
 				1BC36DDFE792310BC669B355 /* ReadVault.swift */,
 				E9AFC0AF633C688E9C6AB5C7 /* WebAuthn.swift */,
+				EEF3685E5E2CBB627143811C /* Localizable.xcstrings */,
+				A34C1CAC540018D9AF24EC76 /* InfoPlist.xcstrings */,
 			);
 			name = "Apple credentials";
 			path = ../apple;
@@ -393,6 +401,7 @@
 			knownRegions = (
 				en,
 				Base,
+				"zh-Hans",
 			);
 			mainGroup = 33CC10E42044A3C60003C045;
 			productRefGroup = 33CC10EE2044A3C60003C045 /* Products */;
@@ -421,6 +430,8 @@
 			files = (
 				33CC10F32044A3C60003C045 /* Assets.xcassets in Resources */,
 				33CC10F62044A3C60003C045 /* MainMenu.xib in Resources */,
+				A54B3967A4C1FE40E20EE50E /* Localizable.xcstrings in Resources */,
+				7F5BE365A6D3268369F605A6 /* InfoPlist.xcstrings in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -428,6 +439,8 @@
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				5F3149087F1FECE35E91A53C /* Localizable.xcstrings in Resources */,
+				838C70B7F3328247BD3DC9D1 /* InfoPlist.xcstrings in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -649,7 +662,7 @@
 			buildSettings = {
 				APPLICATION_EXTENSION_API_ONLY = YES;
 				CODE_SIGN_ENTITLEMENTS = "Provider$(VAULT_SERVICES).entitlements";
-				CURRENT_PROJECT_VERSION = 2;
+				CURRENT_PROJECT_VERSION = "$(FLUTTER_BUILD_NUMBER)";
 				ENABLE_USER_SCRIPT_SANDBOXING = NO;
 				INFOPLIST_FILE = ../apple/Provider/Info.plist;
 				LD_RUNPATH_SEARCH_PATHS = (
@@ -658,7 +671,7 @@
 					"@executable_path/../../../../Frameworks",
 				);
 				MACOSX_DEPLOYMENT_TARGET = 12.0;
-				MARKETING_VERSION = 0.1.1;
+				MARKETING_VERSION = "$(FLUTTER_BUILD_NAME)";
 				PRODUCT_BUNDLE_IDENTIFIER = odroe.ootp.authenticator.CredentialProvider;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SDKROOT = macosx;
@@ -954,7 +967,7 @@
 			buildSettings = {
 				APPLICATION_EXTENSION_API_ONLY = YES;
 				CODE_SIGN_ENTITLEMENTS = "Provider$(VAULT_SERVICES).entitlements";
-				CURRENT_PROJECT_VERSION = 2;
+				CURRENT_PROJECT_VERSION = "$(FLUTTER_BUILD_NUMBER)";
 				ENABLE_USER_SCRIPT_SANDBOXING = NO;
 				INFOPLIST_FILE = ../apple/Provider/Info.plist;
 				LD_RUNPATH_SEARCH_PATHS = (
@@ -963,7 +976,7 @@
 					"@executable_path/../../../../Frameworks",
 				);
 				MACOSX_DEPLOYMENT_TARGET = 12.0;
-				MARKETING_VERSION = 0.1.1;
+				MARKETING_VERSION = "$(FLUTTER_BUILD_NAME)";
 				PRODUCT_BUNDLE_IDENTIFIER = odroe.ootp.authenticator.CredentialProvider;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SDKROOT = macosx;
@@ -978,7 +991,7 @@
 			buildSettings = {
 				APPLICATION_EXTENSION_API_ONLY = YES;
 				CODE_SIGN_ENTITLEMENTS = "Provider$(VAULT_SERVICES).entitlements";
-				CURRENT_PROJECT_VERSION = 2;
+				CURRENT_PROJECT_VERSION = "$(FLUTTER_BUILD_NUMBER)";
 				ENABLE_USER_SCRIPT_SANDBOXING = NO;
 				INFOPLIST_FILE = ../apple/Provider/Info.plist;
 				LD_RUNPATH_SEARCH_PATHS = (
@@ -987,7 +1000,7 @@
 					"@executable_path/../../../../Frameworks",
 				);
 				MACOSX_DEPLOYMENT_TARGET = 12.0;
-				MARKETING_VERSION = 0.1.1;
+				MARKETING_VERSION = "$(FLUTTER_BUILD_NAME)";
 				PRODUCT_BUNDLE_IDENTIFIER = odroe.ootp.authenticator.CredentialProvider;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SDKROOT = macosx;
