@@ -30,6 +30,10 @@ Choose **Restore passkey → iCloud → View iCloud backups** to review or recov
 
 [OAPK v1](../apple/PasskeyArchive.swift) uses a random 16-byte salt, PBKDF2-HMAC-SHA256 with [600,000 iterations](https://cheatsheetseries.owasp.org/cheatsheets/Password_Storage_Cheat_Sheet.html#pbkdf2) and the NFC-normalized UTF-8 password. AES-256-GCM authenticates the header and salt with the ciphertext. The default file name includes a short public credential ID prefix. A copied file permits offline password guesses. Prefer a long, randomly generated password. Keep another sign-in method while registering or restoring a passkey.
 
+## Android network access
+
+The [Android release manifest](../android/app/src/release/AndroidManifest.xml) removes `INTERNET` and unregisters the scanner library’s upload backend. QR scanning uses the [bundled ML Kit model](https://developers.google.com/ml-kit/vision/barcode-scanning/android). The merged package retains `ACCESS_NETWORK_STATE` so [JobScheduler](https://developer.android.com/about/versions/14/behavior-changes-14) can handle work left by earlier versions. Opening a website hands the address to an external app. Debug and profile builds use networking for Flutter tooling and may send [ML Kit usage metrics](https://developers.google.com/ml-kit/terms).
+
 ## Access and disclosure
 
 App lock starts off. Turning it on, changing the delay or turning it off requires successful system authentication. Fingerprints and faces do not derive the database key. An enabled lock requires device verification at cold start. Cancellation, a lockout or an unavailable system prompt leaves the vault locked. The platform controls device passcode fallback.

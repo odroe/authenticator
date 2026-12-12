@@ -6,7 +6,7 @@
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/mac-dark.png">
-  <img src="docs/images/mac-light.png" alt="Open Authenticator on Mac showing the library, login list and a selected account with a password, code and recovery codes">
+  <img src="docs/images/mac-light.png" alt="Open Authenticator on Mac showing the library, login list and a selected account with a password, verification code, passkey and recovery codes">
 </picture>
 
 *Screens from the running app use fictional accounts and public test vectors.*
@@ -49,9 +49,10 @@ flutter test
 flutter build macos --release
 flutter build ios --simulator --debug
 flutter build apk --debug
+flutter build apk --release
 ```
 
-The root workspace resolves [hotp](pub/hotp/) and [totp](pub/totp/) locally. They implement [RFC 4226](https://www.rfc-editor.org/rfc/rfc4226) and [RFC 6238](https://www.rfc-editor.org/rfc/rfc6238). See [Apple verification](docs/APPLE.md) for the native protocol and integration tests. Android release signing is external to this repository.
+The root workspace resolves [hotp](pub/hotp/) and [totp](pub/totp/) locally. They implement [RFC 4226](https://www.rfc-editor.org/rfc/rfc4226) and [RFC 6238](https://www.rfc-editor.org/rfc/rfc6238). See [Apple verification](docs/APPLE.md) for the native protocol and integration tests. Android release signing is external to this repository. The release manifest removes the `INTERNET` permission. QR scanning uses the bundled model.
 
 Never put real credentials, setup links, QR images or vault files in issues, screenshots or test fixtures.
 
