@@ -69,7 +69,7 @@ class _HomeScreenState() extends State<HomeScreen> {
     }
   }
 
-  bool split = false;
+  bool get split => MediaQuery.sizeOf(context).width >= 740 && !context.large;
   void open(String key) {
     focus.unfocus();
     if (split) {
@@ -120,7 +120,6 @@ class _HomeScreenState() extends State<HomeScreen> {
         ? selected
         : entries.firstOrNull?.key;
     final wide = MediaQuery.sizeOf(context).width >= 980 && !context.large;
-    split = MediaQuery.sizeOf(context).width >= 740 && !context.large;
     final detail = split && current != null;
     final canReorder = repo.length > 1 && query.isEmpty && section == .all;
     final showSearch = !empty && (counts[Section.all]! > 0 || query.isNotEmpty);
@@ -134,7 +133,14 @@ class _HomeScreenState() extends State<HomeScreen> {
     }
 
     final shortcuts = <LogicalKeyboardKey, VoidCallback>{
-      if (showSearch) LogicalKeyboardKey.keyF: () => focus.requestFocus(),
+      if (showSearch)
+        LogicalKeyboardKey.keyF: () {
+          resetScroll();
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            if (mounted) focus.requestFocus();
+          });
+          WidgetsBinding.instance.scheduleFrame();
+        },
       LogicalKeyboardKey.keyN: () => add(),
       LogicalKeyboardKey.keyG: () =>
           context.showPage<void>(const GeneratorPage()),
@@ -252,10 +258,7 @@ class _HomeScreenState() extends State<HomeScreen> {
             ),
           ),
         if (empty)
-          SliverFillRemaining(
-            hasScrollBody: false,
-            child: Welcome(() => add(), () => add(.camera)),
-          )
+          _EmptyArea(child: Welcome(() => add(), () => add(.camera)))
         else ...[
           if (section == .passkeys)
             SliverToBoxAdapter(
@@ -278,8 +281,7 @@ class _HomeScreenState() extends State<HomeScreen> {
           if (entries.isEmpty &&
               passkeys.isEmpty &&
               (section != .passkeys || query.isNotEmpty))
-            SliverFillRemaining(
-              hasScrollBody: false,
+            _EmptyArea(
               child: Center(
                 child: Padding(
                   padding: const EdgeInsets.all(28),
@@ -472,4 +474,22 @@ class _HomeScreenState() extends State<HomeScreen> {
       ),
     );
   }
+}
+
+/// Let text wrap at the real column width, including at accessibility sizes.
+class const _EmptyArea({required final Widget child}) extends StatelessWidget {
+  @override
+  Widget build(BuildContext context) => SliverLayoutBuilder(
+    builder: (context, constraints) => SliverToBoxAdapter(
+      child: ConstrainedBox(
+        constraints: BoxConstraints(
+          minHeight:
+              (constraints.viewportMainAxisExtent -
+                      constraints.precedingScrollExtent)
+                  .clamp(0.0, double.infinity),
+        ),
+        child: child,
+      ),
+    ),
+  );
 }

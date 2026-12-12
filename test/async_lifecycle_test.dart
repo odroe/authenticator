@@ -1,6 +1,9 @@
+import 'package:authenticator/platform/device.dart';
+
 import 'dart:async';
 
-import 'package:authenticator/entities/account.entity.dart';
+import 'support.dart';
+
 import 'package:authenticator/home/scan.screen.dart';
 import 'package:authenticator/home/widgets/account.card.dart';
 import 'package:cupertino_ui/cupertino_ui.dart';
@@ -100,9 +103,9 @@ void main() {
       testWidgets('clipboard failure unmount=$unmount', (tester) async {
         final pending = Completer<void>();
         tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
-          SystemChannels.platform,
+          vaultPlatform,
           (call) async {
-            if (call.method == 'Clipboard.setData') {
+            if (call.method == 'copy') {
               await pending.future;
               throw PlatformException(
                 code: 'denied',
@@ -114,17 +117,11 @@ void main() {
         );
         addTearDown(
           () => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
-            SystemChannels.platform,
+            vaultPlatform,
             null,
           ),
         );
-        final account = AccountEntity()
-          ..type = AccountType.TOTP
-          ..issuer = 'Fixture'
-          ..name = 'user'
-          ..secret = 'GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ'
-          ..digits = 6
-          ..period = 30;
+        final account = fixtureAccount('Fixture', name: 'user');
         await tester.pumpWidget(CupertinoApp(home: AccountCard(account)));
         await tester.tap(find.textContaining(RegExp(r'^\d{3} \d{3}')));
         await tester.pump();
@@ -135,7 +132,7 @@ void main() {
         expect(find.text('Copied'), findsNothing);
         if (!unmount) {
           expect(
-            find.text('Unable to copy the code. Please try again.'),
+            find.text('Unable to write to the clipboard. Please try again.'),
             findsOneWidget,
           );
           final dialog = find.byType(CupertinoAlertDialog);
@@ -147,7 +144,7 @@ void main() {
             findsNothing,
           );
           expect(find.textContaining('private diagnostic'), findsNothing);
-          expect(find.textContaining(account.secret), findsNothing);
+          expect(find.textContaining(account.otp!.secret), findsNothing);
         }
         await tester.pumpWidget(const SizedBox());
       });

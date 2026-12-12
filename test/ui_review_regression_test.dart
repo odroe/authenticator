@@ -1,25 +1,21 @@
 import 'dart:async';
-import 'dart:io';
 
-import 'package:authenticator/entities/account.entity.dart';
+import 'support.dart';
+
+import 'package:authenticator/entities/account.dart';
 import 'package:authenticator/home/home.screen.dart';
 import 'package:authenticator/home/scan.screen.dart';
 import 'package:authenticator/home/widgets/account.card.dart';
 import 'package:authenticator/home/widgets/help.dart';
-import 'package:authenticator/repository.dart' as repository;
-import 'package:authenticator/storage/account_store.dart';
+import 'package:authenticator/platform/device.dart';
+import 'package:authenticator/home/widgets/code.dart';
 import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
 
-AccountEntity fixture({int digits = 6}) => AccountEntity()
-  ..type = AccountType.TOTP
-  ..issuer = 'Public test'
-  ..name = 'user'
-  ..secret = 'GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ'
-  ..digits = digits
-  ..period = 30;
+Account fixture({int digits = 6}) =>
+    fixtureAccount('Public test', name: 'user', digits: digits);
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -53,26 +49,18 @@ void main() {
   testWidgets('add and delete controls have meaningful semantics', (
     tester,
   ) async {
-    final directory = (await tester.runAsync(
-      () => Directory.systemTemp.createTemp('auth-ui-review-'),
-    ))!;
-    late AccountStore store;
-    await tester.runAsync(() async {
-      store = await AccountStore.open(
-        sqlitePath: '${directory.path}/accounts.sqlite3',
-        legacyDirectory: directory.path,
-      );
-    });
-    repository.accounts = repository.AccountRepository(store);
-    await repository.accounts.put('fixture', fixture());
+    final repo = memoryRepository()..add(fixture());
     final semantics = tester.ensureSemantics();
-    await tester.pumpWidget(const CupertinoApp(home: HomeScreen()));
+    await tester.pumpWidget(testApp(repo, const HomeScreen()));
     expect(find.bySemanticsLabel('Add account'), findsOneWidget);
+    await tester.scrollUntilVisible(
+      find.text('Delete account'),
+      200,
+      scrollable: find.byType(Scrollable).last,
+    );
     expect(find.bySemanticsLabel('Delete account'), findsOneWidget);
     await tester.pumpWidget(const SizedBox());
     semantics.dispose();
-    repository.accounts.dispose();
-    await tester.runAsync(() => directory.delete(recursive: true));
   });
 
   for (final unmount in [false, true]) {
@@ -84,10 +72,10 @@ void main() {
         final pending = Completer<void>();
         String? copied;
         tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
-          SystemChannels.platform,
+          vaultPlatform,
           (call) async {
-            if (call.method == 'Clipboard.setData') {
-              copied = (call.arguments as Map)['text'] as String;
+            if (call.method == 'copy') {
+              copied = call.arguments as String;
               await pending.future;
             }
             return null;
@@ -95,7 +83,7 @@ void main() {
         );
         addTearDown(
           () => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
-            SystemChannels.platform,
+            vaultPlatform,
             null,
           ),
         );
@@ -144,16 +132,15 @@ void main() {
   ) async {
     String? copied;
     tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
-      SystemChannels.platform,
+      vaultPlatform,
       (call) async {
-        if (call.method == 'Clipboard.setData')
-          copied = (call.arguments as Map)['text'] as String;
+        if (call.method == 'copy') copied = call.arguments as String;
         return null;
       },
     );
     addTearDown(
       () => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
-        SystemChannels.platform,
+        vaultPlatform,
         null,
       ),
     );
@@ -161,15 +148,16 @@ void main() {
     await tester.pumpWidget(
       CupertinoApp(home: AccountCard(fixture(), clock: () => instant)),
     );
-    expect(find.text('287 082 '), findsOneWidget);
+    expect(find.text('287 082'), findsOneWidget);
     instant = DateTime.fromMillisecondsSinceEpoch(60000, isUtc: true);
-    await tester.tap(find.text('287 082 '));
+    await tester.tap(find.text('287 082'));
     await tester.pump();
     expect(copied, '287082');
-    expect(find.text('Copied 287082'), findsOneWidget);
+    expect(find.textContaining('287082'), findsNothing);
+    expect(find.bySemanticsLabel('Copied'), findsOneWidget);
     tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
     await tester.pump();
-    expect(find.text('359 152 '), findsOneWidget);
+    expect(find.text('359 152'), findsOneWidget);
     await tester.pumpWidget(const SizedBox());
   });
 
@@ -180,14 +168,12 @@ void main() {
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
-    final account = fixture(digits: 8)
-      ..type = AccountType.HOTP
-      ..counter = 1;
+    final account = fixtureAccount('Acme', digits: 8, counter: 1);
     await tester.pumpWidget(
       CupertinoApp(
         home: MediaQuery(
           data: const MediaQueryData(textScaler: TextScaler.linear(2)),
-          child: AccountCard(account, accountKey: 'hotp'),
+          child: CodeView(account, accountKey: 'hotp'),
         ),
       ),
     );
@@ -215,16 +201,11 @@ void main() {
           ),
         );
         await tester.pumpWidget(const CupertinoApp(home: Help()));
-        await tester.tap(
-          find.text('Do you want to setup Authenticator or get help?'),
-        );
+        await tester.tap(find.text('Help & feedback'));
         await tester.pumpAndSettle();
         expect(tester.takeException(), isNull);
-        expect(
-          find.text('Unable to open external help address'),
-          findsOneWidget,
-        );
-        expect(find.text('Copy URL'), findsOneWidget);
+        expect(find.text('Could not open help'), findsOneWidget);
+        expect(find.bySemanticsLabel('Copy URL'), findsOneWidget);
       },
     );
   }

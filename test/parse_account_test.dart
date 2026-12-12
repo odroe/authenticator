@@ -11,7 +11,7 @@ void main() {
       );
       expect(account.issuer, 'Acme');
       expect(account.name, isNull);
-      expect(account.secret, secret);
+      expect(account.otp!.secret, secret);
     },
   );
   test('percent-encoded labels preserve issuer and account', () {
@@ -64,7 +64,10 @@ void main() {
     'MZXW6YTB',
   ]) {
     test('accept supported Base32 length and padding: $value', () {
-      expect(parseAccount('otpauth://totp/Acme?secret=$value').secret, value);
+      expect(
+        parseAccount('otpauth://totp/Acme?secret=$value').otp!.secret,
+        value,
+      );
     });
   }
   for (final uri in [
@@ -88,10 +91,10 @@ void main() {
     final account = parseAccount(
       'otpauth://hotp/Acme:user?secret=$secret&counter=7&algorithm=SHA256&digits=8',
     );
-    expect(account.type.name, 'HOTP');
-    expect(account.counter, 7);
-    expect(account.algorithm.name, 'sha256');
-    expect(account.digits, 8);
+    expect(account.otp!.type.name, 'HOTP');
+    expect(account.otp!.counter, 7);
+    expect(account.otp!.algorithm.name, 'sha256');
+    expect(account.otp!.digits, 8);
   });
   test('surfaces conflicting label and issuer', () {
     final result = parseProvisioning(

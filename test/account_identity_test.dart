@@ -1,133 +1,101 @@
-import 'dart:convert';
-import 'dart:io';
-
-import 'package:authenticator/entities/account.entity.dart';
+import 'package:authenticator/entities/account.dart';
 import 'package:authenticator/home/home.screen.dart';
-import 'package:authenticator/repository.dart' as storage;
-import 'package:authenticator/storage/account_store.dart';
+import 'package:authenticator/home/widgets/account.card.dart';
 import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-AccountEntity fixture(String issuer, String? name) => AccountEntity()
-  ..type = AccountType.TOTP
-  ..issuer = issuer
-  ..name = name
-  ..secret = 'GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ'
-  ..digits = 6
-  ..period = 30;
+import 'support.dart';
 
 void main() {
-  TestWidgetsFlutterBinding.ensureInitialized();
+  test('matching uses exact labels while identity survives edits and name collisions', () {
+    final repo = memoryRepository();
+    final items = [
+      fixtureAccount('A'),
+      fixtureAccount('A', name: 'null'),
+      fixtureAccount('A:B', name: 'C'),
+      fixtureAccount('A', name: 'B:C'),
+    ];
+    final keys = items.map(repo.add).toList();
+    expect(keys.toSet(), hasLength(items.length));
+    expect(items.map(repo.matchingKey), keys);
+    final first = items.first.copyWith(name: 'null');
+    repo.replace(keys.first, items.first, first);
+    expect(() => repo.matchingKey(first), throwsStateError);
+    repo.delete(keys.first, first);
+    expect(repo.matchingKey(items[1]), keys[1]);
+    repo.undo();
+    expect(repo.items.keys, keys);
+  });
 
-  group('account identity', () {
-    late Directory directory;
-    late storage.AccountRepository repository;
-    setUp(() async {
-      directory = await Directory.systemTemp.createTemp('auth-identity-');
-      repository = storage.AccountRepository(
-        await AccountStore.open(
-          sqlitePath: '${directory.path}/accounts.sqlite3',
-          legacyDirectory: directory.path,
-        ),
-      );
-    });
-    tearDown(() async {
-      repository.dispose();
-      await directory.delete(recursive: true);
-    });
-
-    test('missing name and literal null never share a key', () async {
-      final absent = fixture('Issuer', null);
-      final literal = fixture('Issuer', 'null');
-      final absentKey = repository.keyFor(absent);
-      await repository.put(absentKey, absent);
-      final literalKey = repository.keyFor(literal);
-      expect(literalKey, isNot(absentKey));
-      await repository.put(literalKey, literal);
-      expect(repository.length, 2);
-      expect(repository.get(absentKey)!.name, isNull);
-      expect(repository.get(literalKey)!.name, 'null');
-    });
-
-    test('colon combinations never share a key', () async {
-      final first = fixture('a:b', 'c');
-      final second = fixture('a', 'b:c');
-      final firstKey = repository.keyFor(first);
-      await repository.put(firstKey, first);
-      final secondKey = repository.keyFor(second);
-      expect(secondKey, isNot(firstKey));
-      await repository.put(secondKey, second);
-      expect(repository.length, 2);
-      expect(repository.get(firstKey)!.issuer, 'a:b');
-    });
-
-    test('same fields update legacy key without rewriting it or adding a copy', () async {
-      await repository.put('Issuer:null', fixture('Issuer', null));
-      final replacement = fixture('Issuer', null)..digits = 8;
-      final key = repository.keyFor(replacement);
+  test(
+    'replacement preserves a historical key regardless of the label encoding',
+    () {
+      final repo = memoryRepository();
+      final old = fixtureAccount('Issuer');
+      repo.store.insertNewBatch({
+        'Issuer:null': old,
+        '["New","user"]': fixtureAccount('Other'),
+      });
+      repo.refresh();
+      final key = repo.matchingKey(old)!;
       expect(key, 'Issuer:null');
-      expect(repository.containsKey(key), isTrue); // Existing Update prompt.
-      await repository.put(key, replacement);
-      expect(repository.length, 1);
-      expect(repository.get('Issuer:null')!.digits, 8);
-      // A distinct name that collided under the old encoding remains separate.
-      final different = fixture('Issuer', 'null');
-      expect(repository.containsKey(repository.keyFor(different)), isFalse);
-    });
+      repo.replace(key, old, fixtureAccount('Issuer', digits: 8));
+      expect(repo.get(key)!.otp!.digits, 8);
+      repo.add(fixtureAccount('New', name: 'user'));
+      expect(repo.get('["New","user"]')!.issuer, 'Other');
+      expect(repo.length, 3);
+    },
+  );
 
-    test(
-      'arbitrary legacy keys cannot be overwritten by generated keys',
-      () async {
-        final incoming = fixture('New', 'user');
-        final base = jsonEncode([incoming.issuer, incoming.name]);
-        await repository.put(base, fixture('Old', 'one'));
-        await repository.put('$base#1', fixture('Old', 'two'));
-        final key = repository.keyFor(incoming);
-        expect(key, '$base#2');
-        await repository.put(key, incoming);
-        expect(repository.length, 3);
-        expect(repository.get(base)!.issuer, 'Old');
-        expect(repository.get('$base#1')!.name, 'two');
-        expect(repository.keyFor(incoming), key);
-      },
-    );
-  });
-
-  testWidgets('dragging a card scrolls the whole page to the last account', (
-    tester,
-  ) async {
-    final directory = (await tester.runAsync(
-      () => Directory.systemTemp.createTemp('auth-scroll-'),
-    ))!;
-    late storage.AccountRepository repository;
-    await tester.runAsync(() async {
-      repository = storage.AccountRepository(
-        await AccountStore.open(
-          sqlitePath: '${directory.path}/accounts.sqlite3',
-          legacyDirectory: directory.path,
+  testWidgets(
+    'large vault builds visible rows, searches public labels only and resets',
+    (tester) async {
+      screen(tester, 390, 710);
+      final repo = memoryRepository();
+      repo.importNew([
+        for (var i = 0; i < 150; i++)
+          Account(
+            issuer: 'Service $i',
+            password: 'secret_filter',
+            notes: 'secret_filter',
+          ),
+        Account(
+          issuer: '手帳',
+          name: 'Mira ✨',
+          website: 'https://test.example',
+          recoveryCodes: ['secret_filter'],
         ),
+      ]);
+      await tester.pumpWidget(testApp(repo, const HomeScreen()));
+      expect(find.byType(AccountCard).evaluate().length, lessThan(20));
+      await tester.drag(find.text('Service 0'), const Offset(0, -620));
+      await tester.pumpAndSettle();
+      expect(find.text('Service 0'), findsNothing);
+      await tester.dragFrom(const Offset(200, 200), const Offset(0, 800));
+      await tester.pumpAndSettle();
+      await tester.enterText(
+        find.byType(CupertinoSearchTextField),
+        ' MIRa   手帳 ',
       );
-      for (var index = 0; index < 25; index++) {
-        final account = fixture('Account $index', 'user');
-        await repository.put(repository.keyFor(account), account);
-      }
-    });
-    storage.accounts = repository;
-    await tester.pumpWidget(const CupertinoApp(home: HomeScreen()));
-    expect(
-      tester.widget<ListView>(find.byType(ListView)).physics,
-      isA<NeverScrollableScrollPhysics>(),
-    );
-    // Start within the account list and verify the outer page remains scrollable.
-    for (var drag = 0; drag < 15; drag++) {
-      await tester.dragFrom(const Offset(180, 450), const Offset(0, -500));
-      await tester.pump(const Duration(milliseconds: 300));
-    }
-    await tester.pumpAndSettle();
-    expect(find.text('Account 24').hitTestable(), findsOneWidget);
-    expect(tester.takeException(), isNull);
-    await tester.pumpWidget(const SizedBox());
-    repository.dispose();
-    await tester.runAsync(() => directory.delete(recursive: true));
-  });
+      await tester.pumpAndSettle();
+      expect(find.text('手帳'), findsOneWidget);
+      expect(find.byType(AccountCard), findsOneWidget);
+      await tester.enterText(
+        find.byType(CupertinoSearchTextField),
+        'test.example',
+      );
+      await tester.pump();
+      expect(find.byType(AccountCard), findsOneWidget);
+      await tester.enterText(
+        find.byType(CupertinoSearchTextField),
+        'secret_filter',
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('No matches'), findsOneWidget);
+      expect(find.bySemanticsLabel('Reorder accounts'), findsNothing);
+      await tapText(tester, 'Clear search');
+      expect(find.text('Service 0'), findsOneWidget);
+      await tester.pumpWidget(const SizedBox());
+    },
+  );
 }

@@ -5,7 +5,9 @@ import 'package:authenticator/entities/account_code.dart';
 import 'package:authenticator/import/google_migration.dart';
 import 'package:authenticator/home/google_import.screen.dart';
 import 'package:authenticator/repository.dart' as storage;
-import 'package:authenticator/storage/account_store.dart';
+
+import 'support.dart';
+
 import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
@@ -117,9 +119,9 @@ void main() {
     final a = parseGoogleMigration(
       qr([account(type: 1, counter: 1, algorithm: 2, digits: 2)]),
     ).accounts.single;
-    expect(a.counter, 1);
-    expect(a.algorithm.name, 'sha256');
-    expect(a.digits, 8);
+    expect(a.otp!.counter, 1);
+    expect(a.otp!.algorithm.name, 'sha256');
+    expect(a.otp!.digits, 8);
   });
   test('accepts omitted proto3 zero-valued index, id and HOTP counter', () {
     final hotp = [
@@ -135,7 +137,7 @@ void main() {
     );
     expect(fragment.batchId, 0);
     expect(fragment.batchIndex, 0);
-    expect(fragment.accounts.single.counter, 0);
+    expect(fragment.accounts.single.otp!.counter, 0);
     expect(accountCode(fragment.accounts.single), '755224');
   });
   test(
@@ -171,19 +173,12 @@ void main() {
       () => Directory.systemTemp.createTemp('google-import-'),
     ))!;
     final repo = (await tester.runAsync(
-      () async => storage.AccountRepository(
-        await AccountStore.open(
-          sqlitePath: '${directory.path}/accounts.sqlite3',
-          legacyDirectory: directory.path,
-          legacyLoader: () async => {},
-        ),
-      ),
+      () async => storage.AccountRepository(await openTestStore(directory)),
     ))!;
-    storage.accounts = repo;
     final fragment = parseGoogleMigration(
       qr([account(), account(algorithm: 2)]),
     );
-    await tester.pumpWidget(CupertinoApp(home: GoogleImportScreen(fragment)));
+    await tester.pumpWidget(testApp(repo, GoogleImportScreen(fragment)));
     expect(find.text('Import 0 accounts'), findsOneWidget);
     await tester.tap(find.byType(CupertinoSwitch).first);
     await tester.pump();
@@ -201,20 +196,13 @@ void main() {
       () => Directory.systemTemp.createTemp('google-batch-'),
     ))!;
     final repo = (await tester.runAsync(
-      () async => storage.AccountRepository(
-        await AccountStore.open(
-          sqlitePath: '${directory.path}/accounts.sqlite3',
-          legacyDirectory: directory.path,
-          legacyLoader: () async => {},
-        ),
-      ),
+      () async => storage.AccountRepository(await openTestStore(directory)),
     ))!;
-    storage.accounts = repo;
     final oldPlatform = MobileScannerPlatform.instance;
     MobileScannerPlatform.instance = FakeScanner();
     final first = parseGoogleMigration(qr([account()], size: 2, index: 0));
-    await tester.pumpWidget(CupertinoApp(home: GoogleImportScreen(first)));
-    expect(find.text('Scanned 1 of 2 QR codes.'), findsOneWidget);
+    await tester.pumpWidget(testApp(repo, GoogleImportScreen(first)));
+    expect(find.text('Scanned 1 of 2 QR codes'), findsOneWidget);
     expect(repo.length, 0);
     await tester.tap(find.text('Scan next QR code'));
     await tester.pumpAndSettle();
@@ -236,15 +224,12 @@ void main() {
     await tester.pumpWidget(const SizedBox());
     MobileScannerPlatform.instance = oldPlatform;
     repo.dispose();
-    final reopened = (await tester.runAsync(
-      () => AccountStore.open(
-        sqlitePath: '${directory.path}/accounts.sqlite3',
-        legacyDirectory: directory.path,
-        legacyLoader: () async => {},
-      ),
-    ))!;
-    expect(reopened.length, 2);
-    expect(reopened.values.map((a) => a.name).toSet(), {'alice', 'bob'});
+    final reopened = (await tester.runAsync(() => openTestStore(directory)))!;
+    expect(reopened.accounts.length, 2);
+    expect(reopened.accounts.values.map((a) => a.name).toSet(), {
+      'alice',
+      'bob',
+    });
     reopened.close();
     await tester.runAsync(() => directory.delete(recursive: true));
   });

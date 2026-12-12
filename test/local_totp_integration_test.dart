@@ -1,4 +1,5 @@
-import 'package:authenticator/entities/account.entity.dart';
+import 'support.dart';
+
 import 'package:authenticator/entities/parse_account.dart';
 import 'package:authenticator/home/widgets/account.card.dart';
 import 'package:base32/base32.dart';
@@ -13,12 +14,12 @@ void main() {
     ) async {
       // MZ has nonzero unused bits: legacy decoding accepts it, while the new
       // canonical Base32 factory rejects it. Existing records must still work.
-      final account = AccountEntity()
-        ..type = .TOTP
-        ..issuer = 'Public test'
-        ..secret = secret
-        ..digits = 8
-        ..period = 60;
+      final account = fixtureAccount(
+        'Public test',
+        secret: secret,
+        digits: 8,
+        period: 60,
+      );
       expect(() => validateAccount(account), returnsNormally);
       if (secret == 'mz======') {
         expect(() => Totp.fromBase32(secret: secret), throwsFormatException);
@@ -33,7 +34,7 @@ void main() {
       await tester.pumpWidget(CupertinoApp(home: AccountCard(account)));
       final after = DateTime.now();
       String format(String value) => value.replaceAllMapped(
-        RegExp(r'(.{3})'),
+        RegExp(r'^(.{4})'),
         (match) => '${match.group(0)} ',
       );
       final possibilities = {

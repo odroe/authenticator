@@ -1,11 +1,13 @@
 import 'dart:io';
 
-import 'package:authenticator/entities/account.entity.dart';
+import 'package:authenticator/entities/account.dart';
 import 'package:authenticator/entities/account_code.dart';
 import 'package:authenticator/entities/parse_account.dart';
 import 'package:authenticator/home/home.screen.dart';
 import 'package:authenticator/repository.dart' as storage;
-import 'package:authenticator/storage/account_store.dart';
+
+import 'support.dart';
+
 import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -39,7 +41,7 @@ void main() {
   }
   test('Steam label never changes an ordinary TOTP account', () {
     final account = parseAccount('otpauth://totp/Steam:user?secret=$secret');
-    expect(account.format, OtpFormat.decimal);
+    expect(account.otp!.format, OtpFormat.decimal);
     expect(
       accountCode(
         account,
@@ -88,55 +90,34 @@ void main() {
       () => Directory.systemTemp.createTemp('steam-test-'),
     ))!;
     final repo = (await tester.runAsync(
-      () async => storage.AccountRepository(
-        await AccountStore.open(
-          sqlitePath: '${dir.path}/accounts.sqlite3',
-          legacyDirectory: dir.path,
-          legacyLoader: () async => {},
-        ),
-      ),
+      () async => storage.AccountRepository(await openTestStore(dir)),
     ))!;
-    storage.accounts = repo;
-    await tester.pumpWidget(const CupertinoApp(home: HomeScreen()));
-    await tester.tap(find.bySemanticsLabel('Add account'));
+    await tester.pumpWidget(testApp(repo, const HomeScreen()));
+    await tester.tap(find.text('Add your first account'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Enter manually'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Steam'));
     await tester.pumpAndSettle();
+    await tester.enterText(field('Service / issuer'), 'Steam');
     await tester.enterText(
-      find.widgetWithText(CupertinoTextField, 'Service / issuer'),
-      'Steam',
-    );
-    await tester.enterText(
-      find.widgetWithText(CupertinoTextField, 'Steam shared secret (Base64)'),
+      field('Steam shared secret (Base64)'),
       'MTIzNDU2Nzg5MDEyMzQ1Njc4OTA=',
     );
     await tester.ensureVisible(find.text('Review'));
     await tester.tap(find.text('Review'));
     await tester.pumpAndSettle();
     expect(find.textContaining('Steam Guard'), findsOneWidget);
-    await tester.tap(
-      find.descendant(
-        of: find.byType(CupertinoAlertDialog),
-        matching: find.text('Add'),
-      ),
-    );
+    await tester.tap(find.text('Add'));
     await tester.pumpAndSettle();
-    expect(repo.values.single.format, OtpFormat.steam);
+    expect(repo.values.single.otp!.format, OtpFormat.steam);
     await tester.pumpWidget(const SizedBox());
     repo.dispose();
-    final reopened = (await tester.runAsync(
-      () => AccountStore.open(
-        sqlitePath: '${dir.path}/accounts.sqlite3',
-        legacyDirectory: dir.path,
-        legacyLoader: () async => {},
-      ),
-    ))!;
-    expect(reopened.values.single.format, OtpFormat.steam);
+    final reopened = (await tester.runAsync(() => openTestStore(dir)))!;
+    expect(reopened.accounts.values.single.otp!.format, OtpFormat.steam);
     expect(
       accountCode(
-        reopened.values.single,
+        reopened.accounts.values.single,
         at: DateTime.fromMillisecondsSinceEpoch(59000, isUtc: true),
       ),
       'PV9M4',

@@ -3,7 +3,7 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:authenticator/backup/offline_backup.dart';
-import 'package:authenticator/entities/account.entity.dart';
+import 'package:authenticator/entities/account.dart';
 import 'package:authenticator/entities/account_code.dart';
 import 'package:authenticator/entities/parse_account.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -116,8 +116,14 @@ void main() {
             accountCode(decoded[i].account, at: instant),
             accountCode(original[i].account, at: instant),
           );
-          expect(decoded[i].account.counter, original[i].account.counter);
-          expect(decoded[i].account.format, original[i].account.format);
+          expect(
+            decoded[i].account.otp!.counter,
+            original[i].account.otp!.counter,
+          );
+          expect(
+            decoded[i].account.otp!.format,
+            original[i].account.otp!.format,
+          );
         }
         if (password != null)
           expect(
@@ -188,12 +194,10 @@ void main() {
         OfflineBackup.encode(fixtures(), password: ''),
         throwsFormatException,
       );
-      final invalid = AccountEntity()
-        ..type = .TOTP
-        ..issuer = 'X'
-        ..secret = 'bad!'
-        ..digits = 6
-        ..period = 30;
+      final invalid = Account(
+        issuer: 'X',
+        otp: const Otp(secret: 'bad!'),
+      );
       await expectLater(
         OfflineBackup.encode([BackupEntry('invalid', invalid)]),
         throwsFormatException,
@@ -203,19 +207,17 @@ void main() {
   test(
     'preserves legacy Base32 and Unicode labels without normalization',
     () async {
-      final legacy = AccountEntity()
-        ..type = .TOTP
-        ..issuer = '服务 🐇'
-        ..name = '用户'
-        ..secret = 'mz======'
-        ..digits = 6
-        ..period = 30;
+      final legacy = Account(
+        issuer: '服务 🐇',
+        name: '用户',
+        otp: const Otp(secret: 'mz======'),
+      );
       final decoded = await OfflineBackup.decode(
         await OfflineBackup.encode([BackupEntry('旧键', legacy)]),
       );
       expect(decoded.single.id, '旧键');
       expect(decoded.single.account.issuer, '服务 🐇');
-      expect(decoded.single.account.secret, 'mz======');
+      expect(decoded.single.account.otp!.secret, 'mz======');
       final instant = DateTime.fromMillisecondsSinceEpoch(59000, isUtc: true);
       expect(
         accountCode(decoded.single.account, at: instant),
@@ -256,7 +258,7 @@ void main() {
         jsonDecode(utf8.decode(bytes.sublist(13, 13 + length))) as List;
     expect((json.single as List)[8], Hotp.maxCounter.toString());
     final restored = await OfflineBackup.decode(bytes);
-    expect(restored.single.account.counter, Hotp.maxCounter);
+    expect(restored.single.account.otp!.counter, Hotp.maxCounter);
   });
   test('rejects truncated, oversized and unknown envelopes', () async {
     final bytes = await OfflineBackup.encode(fixtures());
