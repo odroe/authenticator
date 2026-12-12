@@ -136,10 +136,7 @@ class _HomeScreenState() extends State<HomeScreen> {
       if (showSearch)
         VaultCommand.find: () {
           resetScroll();
-          WidgetsBinding.instance.addPostFrameCallback((_) {
-            if (mounted) focus.requestFocus();
-          });
-          WidgetsBinding.instance.scheduleFrame();
+          focus.requestFocus();
         },
       VaultCommand.add: () => add(),
       VaultCommand.generate: () =>

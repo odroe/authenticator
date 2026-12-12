@@ -113,7 +113,7 @@ void main() {
             final boundary =
                 root.currentContext!.findRenderObject()!
                     as RenderRepaintBoundary;
-            final image = await boundary.toImage(pixelRatio: 2);
+            final image = await boundary.toImage(pixelRatio: 1.5);
             final bytes = await image.toByteData(
               format: ui.ImageByteFormat.png,
             );

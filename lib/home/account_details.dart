@@ -18,15 +18,39 @@ class const AccountDetails(
   super.key,
   final bool inline = false,
 }) extends StatelessWidget {
-  Future<void> delete(BuildContext context, Account value) async {
+  Future<void> delete(
+    BuildContext context,
+    Account value, {
+    required bool hasPasskey,
+  }) async {
     final repo = AccountScope.read(context);
     final position = repo.items.keys.toList().indexOf(accountKey) + 1;
     final confirm = await context.confirm(
       title: context.t('Delete account?', '删除账号？'),
-      detail: context.t(
-        '#$position  ${value.label}\n\nThis removes the saved login and its codes, including on synced devices. It does not disable two-factor authentication at the service. Check another way to sign in first.\n\nUndo is available for 12 seconds, until the vault locks, closes or you delete another item.',
-        '#$position  ${value.label}\n\n此操作会移除已保存的登录信息和验证码，并影响同步设备。服务端的双重认证仍会启用，请先确认其他登录方式可用。\n\n可在 12 秒内撤销。锁定、退出或再次删除都会提前结束撤销机会。',
-      ),
+      detail: [
+        '#$position  ${value.label}',
+        if (value.otp?.type == .HOTP)
+          context.t(
+            'This removes the login and its HOTP counter from this device.',
+            '此操作会从本机移除登录信息和 HOTP 计数器。',
+          )
+        else
+          context.t(
+            'This removes the saved login and its codes, including on synced devices.',
+            '此操作会移除登录信息和已存的验证码、恢复码，并影响同步设备。',
+          ),
+        if (hasPasskey)
+          context.t('Linked passkeys stay on this device.', '本机的关联通行密钥会保留。'),
+        if (value.otp != null)
+          context.t(
+            'Two-factor authentication stays on at the service. Check another way to sign in first.',
+            '服务端的双重认证仍会启用，请先确认其他登录方式可用。',
+          ),
+        context.t(
+          'Undo is available for 12 seconds, until the vault locks, closes or you delete another item.',
+          '可在 12 秒内撤销。锁定、退出或再次删除都会提前结束撤销机会。',
+        ),
+      ].join('\n\n'),
       action: context.t('Delete account', '删除账号'),
       destructive: true,
     );
@@ -136,18 +160,41 @@ class const AccountDetails(
         ),
       ],
     );
-    final children = <Widget>[
-      if (inline) Align(alignment: Alignment.centerRight, child: actions),
-      Center(child: Monogram(account.title, size: 68)),
-      const SizedBox(height: 12),
-      Text(account.title, style: context.title, textAlign: TextAlign.center),
-      if (account.subtitle != null) ...[
-        const SizedBox(height: 5),
+    final labels = Column(
+      crossAxisAlignment: inline ? .start : .center,
+      children: [
         Text(
-          account.subtitle!,
-          style: context.type(16, color: context.muted),
-          textAlign: TextAlign.center,
+          account.title,
+          style: inline
+              ? context.type(22, weight: .w700, spacing: -.5)
+              : context.title,
+          textAlign: inline ? .start : .center,
         ),
+        if (account.subtitle != null) ...[
+          const SizedBox(height: 4),
+          Text(
+            account.subtitle!,
+            style: context.type(inline ? 14 : 16, color: context.muted),
+            textAlign: inline ? .start : .center,
+          ),
+        ],
+      ],
+    );
+    final children = <Widget>[
+      if (inline) ...[
+        const SizedBox(height: 10),
+        Row(
+          children: [
+            Monogram(account.title, size: 48),
+            const SizedBox(width: 12),
+            Expanded(child: labels),
+            actions,
+          ],
+        ),
+      ] else ...[
+        Center(child: Monogram(account.title, size: 68)),
+        const SizedBox(height: 12),
+        labels,
       ],
       const SizedBox(height: 22),
       if (otp != null) ...[
@@ -216,13 +263,10 @@ class const AccountDetails(
         ),
       if (linked.isNotEmpty) ...[
         Heading(context.t('Passkeys on this device', '此设备上的通行密钥')),
-        for (final item in linked) PasskeyRow(item, origin: accountKey),
-        Message(
-          context.t(
-            'Passkeys are stored separately. Deleting a login keeps its passkeys.',
-            '通行密钥独立保存，删除账号不会删除通行密钥。',
-          ),
-        ),
+        for (final (i, item) in linked.indexed) ...[
+          if (i != 0) const SizedBox(height: 8),
+          PasskeyRow(item, origin: accountKey),
+        ],
       ],
       if (account.recoveryCodes.isNotEmpty) ...[
         const SizedBox(height: 14),
@@ -286,7 +330,8 @@ class const AccountDetails(
       ),
       const SizedBox(height: 16),
       CupertinoButton(
-        onPressed: () => delete(context, account),
+        onPressed: () =>
+            delete(context, account, hasPasskey: linked.isNotEmpty),
         child: Text(
           context.t('Delete account', '删除账号'),
           style: context.type(16, color: context.danger),
