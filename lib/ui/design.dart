@@ -111,7 +111,7 @@ class const ActionHint(
         ),
       ),
     ),
-    child: child,
+    child: Semantics(container: true, child: child),
   );
 }
 
@@ -162,35 +162,38 @@ class const PrimaryButton(
   final bool busy = false,
 }) extends StatelessWidget {
   @override
-  Widget build(BuildContext context) => CupertinoButton(
-    onPressed: busy ? null : action,
-    padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
-    color: const Color(0xff5346db),
-    disabledColor: context.line,
-    borderRadius: BorderRadius.circular(14),
-    child: Row(
-      mainAxisSize: .min,
-      mainAxisAlignment: .center,
-      children: [
-        if (busy)
-          const CupertinoActivityIndicator()
-        else if (icon != null)
-          Icon(icon, size: 19, color: CupertinoColors.white),
-        if (busy || icon != null) const SizedBox(width: 8),
-        Flexible(
-          child: Text(
-            label,
-            textAlign: .center,
-            style: context.type(
-              16,
-              weight: .w600,
-              color: busy || action == null
-                  ? context.muted
-                  : CupertinoColors.white,
+  Widget build(BuildContext context) => Semantics(
+    container: true,
+    child: CupertinoButton(
+      onPressed: busy ? null : action,
+      padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
+      color: const Color(0xff5346db),
+      disabledColor: context.line,
+      borderRadius: BorderRadius.circular(14),
+      child: Row(
+        mainAxisSize: .min,
+        mainAxisAlignment: .center,
+        children: [
+          if (busy)
+            const CupertinoActivityIndicator()
+          else if (icon != null)
+            Icon(icon, size: 19, color: CupertinoColors.white),
+          if (busy || icon != null) const SizedBox(width: 8),
+          Flexible(
+            child: Text(
+              label,
+              textAlign: .center,
+              style: context.type(
+                16,
+                weight: .w600,
+                color: busy || action == null
+                    ? context.muted
+                    : CupertinoColors.white,
+              ),
             ),
           ),
-        ),
-      ],
+        ],
+      ),
     ),
   );
 }
