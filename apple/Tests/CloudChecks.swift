@@ -131,5 +131,15 @@ struct CloudChecks {
             throw CheckFailed("Late edit revived a deletion.")
         }
         print("Verified sealed fields, change tokens, conflict handling, idempotent retry and tombstones.")
+        // Only in this disposable zone, leave an encrypted item without
+        // its verifier and make sure another client won't replace the key.
+        let manifest = CKRecord.ID(recordName: "Manifest", zoneID: zone.zoneID)
+        _ = try await a.db.deleteRecord(withID: manifest)
+        do {
+            _ = try await b.enroll()
+            throw CheckFailed("An existing vault was reinitialized without its manifest.")
+        } catch VaultFailure.missingSyncKey {
+            print("Verified enrollment cannot replace a missing manifest in a populated zone.")
+        }
     }
 }

@@ -78,6 +78,8 @@ struct CloudVault {
         return ["owner": cipher.owner, "replica": cipher.replica]
     }
 
+    private var manifestID: CKRecord.ID { CKRecord.ID(recordName: "Manifest", zoneID: zone.zoneID) }
+
     /// A single create-only record elects the replica key. Browsing a second
     /// device's backups must never create a zone or a new encryption key.
     func open(create: Bool) async throws -> ReplicaCipher {
@@ -90,15 +92,21 @@ struct CloudVault {
                 _ = try await db.save(zone)
             }
         }
-        let id = CKRecord.ID(recordName: "Manifest", zoneID: zone.zoneID)
         let manifest: CKRecord
         do {
-            manifest = try await db.record(for: id)
+            manifest = try await db.record(for: manifestID)
         } catch let error as CKError where create && error.code == .unknownItem {
+            try await verifyOwner(owner)
+            // A missing manifest does not mean a new vault. Check metadata
+            // only, including for a zone left empty by interrupted enrollment.
+            let page = try await db.recordZoneChanges(inZoneWith: zone.zoneID, since: nil,
+                                                      desiredKeys: [], resultsLimit: 1)
+            guard page.modificationResultsByID.isEmpty, page.deletions.isEmpty,
+                  !page.moreComing else { throw VaultFailure.missingSyncKey }
             try await verifyOwner(owner)
             let replica = UUID().uuidString
             let key = try key(owner: owner, replica: replica, create: true)
-            let initial = CKRecord(recordType: "VaultManifest", recordID: id)
+            let initial = CKRecord(recordType: "VaultManifest", recordID: manifestID)
             initial["replica"] = replica
             initial["proof"] = ReplicaCipher(owner: owner, replica: replica, key: key).proof
             try await verifyOwner(owner)
@@ -106,6 +114,15 @@ struct CloudVault {
         }
         try await verifyOwner(owner)
         guard let replica = manifest["replica"] as? String else { throw VaultFailure.damaged }
+        return try verifiedCipher(manifest, owner: owner, replica: replica)
+    }
+
+    /// A previously selected backup or enrolled vault is pinned to its
+    /// original account. Check it before accessing even the zone manifest.
+    func open(owner: String, replica: String) async throws -> ReplicaCipher {
+        try await verifyOwner(owner)
+        let manifest = try await db.record(for: manifestID)
+        try Task.checkCancellation()
         return try verifiedCipher(manifest, owner: owner, replica: replica)
     }
 
@@ -148,9 +165,7 @@ struct CloudVault {
 
     func exchange(owner expected: String, replica: String, cursor: String?,
                   changes: [[String: String]]) async throws -> [String: Any] {
-        try await verifyOwner(expected)
-        let manifest = try await db.record(for: CKRecord.ID(recordName: "Manifest", zoneID: zone.zoneID))
-        let cipher = try verifiedCipher(manifest, owner: expected, replica: replica)
+        let cipher = try await open(owner: expected, replica: replica)
         let delta = try await delta(since: cursor)
         var records = delta.records
 

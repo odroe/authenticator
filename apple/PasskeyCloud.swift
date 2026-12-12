@@ -76,10 +76,7 @@ struct PasskeyCloud {
     }
 
     func recover(_ entry: Entry) async throws -> PasskeyArchive {
-        let cipher = try await storage.open(create: false)
-        guard cipher.owner == entry.owner, cipher.replica == entry.replica else {
-            throw VaultFailure.accountChanged
-        }
+        let cipher = try await storage.open(owner: entry.owner, replica: entry.replica)
         let record = try await storage.db.record(for: entry.id)
         try await storage.verifyOwner(entry.owner)
         let archive = try cipher.passkey(in: record)
