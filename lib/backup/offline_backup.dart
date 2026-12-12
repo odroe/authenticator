@@ -10,11 +10,11 @@ import 'package:pointycastle/block/modes/gcm.dart';
 import 'package:pointycastle/key_derivators/argon2.dart';
 import 'package:pointycastle/pointycastle.dart' hide Algorithm;
 
-import '../entities/account.entity.dart';
+import '../entities/account.dart';
 import '../entities/parse_account.dart';
 
 /// One stable account identity and its configuration in display order.
-class BackupEntry(final String id, final AccountEntity account) {}
+class BackupEntry(final String id, final Account account) {}
 
 enum BackupProtection() {
   plaintext,
@@ -207,13 +207,13 @@ Uint8List _encodePayload(List<BackupEntry> entries) {
       entry.id,
       a.issuer,
       a.name,
-      a.secret,
-      a.type.name,
-      a.algorithm.name,
-      a.digits,
-      a.period,
-      a.counter?.toString(),
-      a.format.name,
+      a.otp!.secret,
+      a.otp!.type.name,
+      a.otp!.algorithm.name,
+      a.otp!.digits,
+      a.otp!.period,
+      a.otp!.counter?.toString(),
+      a.otp!.format.name,
     ]);
   }
   // Fixed-position arrays avoid ambiguous duplicate object keys. List order is
@@ -246,16 +246,19 @@ List<BackupEntry> _decodePayload(Uint8List payload) {
           record[9] is! String) {
         throw const FormatException('Invalid account record.');
       }
-      final account = AccountEntity()
-        ..issuer = record[1] as String
-        ..name = record[2] as String?
-        ..secret = record[3] as String
-        ..type = AccountType.values.byName(record[4] as String)
-        ..algorithm = Algorithm.values.byName(record[5] as String)
-        ..digits = record[6] as int
-        ..period = record[7] as int
-        ..counter = _parseCounter(record[8] as String?)
-        ..format = OtpFormat.values.byName(record[9] as String);
+      final account = Account(
+        issuer: record[1] as String,
+        name: record[2] as String?,
+        otp: Otp(
+          secret: record[3] as String,
+          type: AccountType.values.byName(record[4] as String),
+          algorithm: Algorithm.values.byName(record[5] as String),
+          digits: record[6] as int,
+          period: record[7] as int,
+          counter: _parseCounter(record[8] as String?),
+          format: OtpFormat.values.byName(record[9] as String),
+        ),
+      );
       final entry = BackupEntry(record[0] as String, account);
       _validateEntry(entry, ids);
       result.add(entry);
@@ -307,7 +310,14 @@ void _checkJsonDepth(String text) {
 
 void _validateEntry(BackupEntry entry, Set<String> ids) {
   final a = entry.account;
-  if (entry.id.isEmpty ||
+  // Version 1 only represents OTP accounts. Never silently drop login data.
+  if (a.otp == null ||
+      a.password.isNotEmpty ||
+      a.website.isNotEmpty ||
+      a.notes.isNotEmpty ||
+      a.recoveryCodes.isNotEmpty ||
+      a.favorite ||
+      entry.id.isEmpty ||
       entry.id.length > 16384 ||
       !_validUnicode(entry.id) ||
       !ids.add(entry.id) ||
@@ -316,10 +326,10 @@ void _validateEntry(BackupEntry entry, Set<String> ids) {
       (a.name?.length ?? 0) > 1024 ||
       (a.name != null && !_validUnicode(a.name!)) ||
       (a.issuer.isEmpty && (a.name?.isEmpty ?? true)) ||
-      a.secret.length > maxSecretLength ||
-      !RegExp(r'^[A-Za-z2-7]+={0,6}$').hasMatch(a.secret) ||
-      (a.type == .TOTP && a.counter != null) ||
-      (a.type == .HOTP && a.counter == null)) {
+      a.otp!.secret.length > maxSecretLength ||
+      !RegExp(r'^[A-Za-z2-7]+={0,6}$').hasMatch(a.otp!.secret) ||
+      (a.otp!.type == .TOTP && a.otp!.counter != null) ||
+      (a.otp!.type == .HOTP && a.otp!.counter == null)) {
     throw const FormatException('Invalid account record.');
   }
   try {

@@ -3,12 +3,13 @@ import 'package:hotp/hotp.dart';
 import 'package:crypto/crypto.dart' as crypto;
 import 'package:totp/totp.dart';
 
-import 'account.entity.dart';
+import 'account.dart';
 import 'parse_account.dart';
 
 /// Retain the historical decoder for existing accounts.
-String accountCode(AccountEntity account, {DateTime? at}) {
-  validateAccount(account);
+String accountCode(Account value, {DateTime? at}) {
+  validateAccount(value);
+  final account = value.otp!;
   final secret = base32.decode(account.secret.toUpperCase());
   if (account.format == .steam) {
     final milliseconds = (at ?? DateTime.now()).millisecondsSinceEpoch;

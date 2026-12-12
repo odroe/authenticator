@@ -1,0 +1,183 @@
+import 'dart:async';
+import 'dart:io';
+
+import 'package:cupertino_ui/cupertino_ui.dart';
+
+import 'platform/device.dart';
+import 'repository.dart';
+import 'platform/sync.dart';
+
+enum VaultStatus() {
+  opening,
+  locked,
+  ready,
+  unavailable,
+}
+
+/// Owns the database lifetime. A lock invalidates ongoing opens and destroys
+/// the navigator, decrypted snapshots, passkey descriptors and undo state.
+class VaultSession(final Future<DeviceAccess> Function() _prepare)
+    extends ChangeNotifier {
+  DeviceAccess? _device;
+  VaultSync? sync;
+  AccountRepository? _repository;
+  AccountRepository? get repository => _repository;
+  VaultStatus status = .opening;
+  LockAfter policy = .off;
+  bool covered = false;
+  bool busy = false;
+  bool authFailed = false;
+  bool passkeyError = false;
+  bool get appleServices => _device?.appleServices ?? false;
+  List<Passkey> passkeys = const [];
+  Timer? _timeout;
+  DateTime? _left;
+  int _generation = 0;
+  bool _disposed = false;
+
+  Future<void> start({String? reason}) async {
+    if (busy || status == .ready) return;
+    final generation = _generation;
+    busy = true;
+    authFailed = false;
+    notifyListeners();
+    try {
+      final device = _device ??= await _prepare();
+      policy = await device.readPolicy();
+      if (_generation != generation) return;
+      if (policy != .off) {
+        status = .locked;
+        if (reason == null) return;
+        try {
+          if (!await device.authenticate(reason)) return;
+        } catch (_) {
+          authFailed = true;
+          return;
+        }
+      }
+      if (_generation != generation) return;
+      final key = await device.databaseKey();
+      if (_generation != generation) return;
+      final store = await device.files.open(key);
+      if (_generation != generation) {
+        store.close();
+        return;
+      }
+      try {
+        _repository = AccountRepository(store);
+      } catch (_) {
+        store.close();
+        rethrow;
+      }
+      status = .ready;
+      if (appleServices) sync = VaultSync(_repository!, AppleCloud())..start();
+      unawaited(refreshPasskeys());
+    } catch (_) {
+      if (_generation == generation) status = .unavailable;
+    } finally {
+      busy = false;
+      if (!_disposed) notifyListeners();
+    }
+  }
+
+  Future<bool> changePolicy(LockAfter value, String reason) async {
+    if (busy || status != .ready) return false;
+    final generation = _generation;
+    busy = true;
+    notifyListeners();
+    try {
+      if (!await _device!.authenticate(reason) || generation != _generation)
+        return false;
+      await _device!.savePolicy(value);
+      if (_generation != generation) return false;
+      policy = value;
+      return true;
+    } finally {
+      busy = false;
+      if (!_disposed) notifyListeners();
+    }
+  }
+
+  Future<void> refreshPasskeys() async {
+    if (!appleServices || status != .ready) return;
+    final generation = _generation;
+    try {
+      final list = await _device!.passkeys();
+      if (_generation != generation) return;
+      passkeys = list;
+      passkeyError = false;
+    } catch (_) {
+      if (_generation != generation) return;
+      passkeyError = true;
+    }
+    notifyListeners();
+  }
+
+  Future<void> deletePasskey(Passkey passkey) async {
+    if (status != .ready) return;
+    await _device!.deletePasskey(passkey.id);
+    await refreshPasskeys();
+  }
+
+  void lifecycle(AppLifecycleState state) {
+    covered = state != .resumed;
+    if (state == .resumed) {
+      final elapsed = _left == null
+          ? Duration.zero
+          : DateTime.now().difference(_left!);
+      _timeout?.cancel();
+      if (_left != null &&
+          policy.delay != null &&
+          (elapsed.isNegative || elapsed >= policy.delay!)) {
+        lock();
+      }
+      _left = null;
+      unawaited(sync?.run());
+      unawaited(refreshPasskeys());
+    } else if (state == .hidden || state == .paused || state == .detached ||
+        state == .inactive && Platform.isMacOS && status == .ready && !busy) {
+      if (_left == null && policy.delay != null) {
+        _left = DateTime.now();
+        if (policy == .immediately || state == .detached) {
+          lock();
+        } else {
+          _timeout = Timer(policy.delay!, lock);
+        }
+      }
+    }
+    notifyListeners();
+  }
+
+  void lock() {
+    if (policy == .off) return;
+    _release();
+    status = .locked;
+    notifyListeners();
+  }
+
+  void _release() {
+    _generation++;
+    _timeout?.cancel();
+    sync?.dispose();
+    sync = null;
+    _repository?.dispose();
+    _repository = null;
+    passkeys = const [];
+  }
+
+  @override
+  void dispose() {
+    _disposed = true;
+    _release();
+    super.dispose();
+  }
+}
+
+class const SessionScope({
+  required super.notifier,
+  required super.child,
+  super.key,
+}) extends InheritedNotifier<VaultSession> {
+  static VaultSession? maybeOf(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<SessionScope>()?.notifier;
+}

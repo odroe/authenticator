@@ -3,11 +3,12 @@ import 'dart:isolate';
 
 import 'package:hive/hive.dart';
 
-import '../entities/account.entity.dart';
+import '../entities/account.dart';
+import 'legacy_adapters.dart';
 
 /// Reads only disposable copies. Never opens the original box through Hive,
 /// whose startup recovery/compaction housekeeping can otherwise alter it.
-Future<Map<String, AccountEntity>> readLegacyAccounts(String directory) async {
+Future<Map<String, Account>> readLegacyAccounts(String directory) async {
   final originals = <File>[];
   for (final extension in ['hive', 'hivec']) {
     final file = File('$directory/accounts.$extension');
@@ -29,9 +30,8 @@ Future<Map<String, AccountEntity>> readLegacyAccounts(String directory) async {
     for (final file in originals) {
       final bytes = await file.readAsBytes();
       final extension = file.path.endsWith('.hivec') ? 'hivec' : 'hive';
-      await File(
-        '${staging.path}/accounts.$extension',
-      ).writeAsBytes(bytes, flush: true);
+      await File('${staging.path}/accounts.$extension')
+          .writeAsBytes(bytes, flush: true);
       final afterCopy = await file.readAsBytes();
       if (!_sameBytes(bytes, afterCopy)) {
         throw StateError(
@@ -54,16 +54,13 @@ bool _sameBytes(List<int> first, List<int> second) {
   return true;
 }
 
-Future<Map<String, AccountEntity>> _readCopy(String directory) async {
+Future<Map<String, Account>> _readCopy(String directory) async {
   Hive.init(directory);
   Hive.registerAdapter(AccountTypeAdapter());
-  Hive.registerAdapter(AccountEntityAdapter());
+  Hive.registerAdapter(AccountAdapter());
   try {
-    final box = await Hive.openBox<AccountEntity>(
-      'accounts',
-      crashRecovery: false,
-    );
-    final result = <String, AccountEntity>{};
+    final box = await Hive.openBox<Account>('accounts', crashRecovery: false);
+    final result = <String, Account>{};
     for (final key in box.keys) {
       if (key is! String) {
         throw StateError(

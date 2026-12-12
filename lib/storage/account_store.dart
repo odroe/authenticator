@@ -1,293 +1,195 @@
+import 'dart:convert';
+import 'dart:math';
+
 import 'package:sqlite3/sqlite3.dart';
-import 'package:hotp/hotp.dart';
 
-import '../entities/account.entity.dart';
-import 'legacy_hive_reader.dart';
+import '../entities/account.dart';
+import 'account_codec.dart';
 
-typedef LegacyAccountLoader = Future<Map<String, AccountEntity>> Function();
+part 'replica.dart';
 
-/// SQLite becomes authoritative only after the complete legacy import has been
-/// committed and verified. Hive originals are retained, never renamed/deleted.
+String randomId([int bytes = 16]) {
+  final source = Random.secure();
+  return base64Url
+      .encode(List.generate(bytes, (_) => source.nextInt(256)))
+      .replaceAll('=', '');
+}
+
+/// A single open connection belongs to one unlocked session. All writes compare
+/// the snapshot shown to the user inside the same transaction as the mutation.
 class AccountStore._(final Database _database) {
-  static Future<AccountStore> open({
-    required String sqlitePath,
-    required String legacyDirectory,
-    LegacyAccountLoader? legacyLoader,
-  }) async {
-    var database = sqlite3.open(sqlitePath);
+  static AccountStore open(String path, String key, {bool create = false}) {
+    if (!RegExp(r'^[0-9a-f]{64}$').hasMatch(key)) {
+      throw StateError('Invalid vault key.');
+    }
+    final db = sqlite3.open(path, mode: create ? .readWriteCreate : .readWrite);
     try {
-      _configure(database);
-      _createSchema(database);
-      if (!_migrationComplete(database)) {
-        // Failure here leaves SQLite unmarked and retryable, and Hive untouched.
-        final records =
-            await (legacyLoader ?? () => readLegacyAccounts(legacyDirectory))();
-        database.execute('BEGIN IMMEDIATE');
-        try {
-          // Refuse unknown pre-existing data rather than overwrite it.
-          final imported = database
-              .select(
-                "SELECT value FROM storage_metadata WHERE key = 'hive_import_v1'",
-              )
-              .any((row) => row['value'] == 'imported');
-          if (!imported &&
-              database
-                      .select('SELECT COUNT(*) AS n FROM accounts')
-                      .single['n'] !=
-                  0) {
-            throw StateError('Unmarked SQLite records require inspection.');
-          }
-          if (!imported) {
-            for (final entry in records.entries) {
-              _insert(database, entry.key, entry.value);
-            }
-          }
-          _verifyRecords(database, records);
-          database.execute(
-            "INSERT INTO storage_metadata (key, value) VALUES ('hive_import_v1', 'imported') ON CONFLICT(key) DO UPDATE SET value = excluded.value",
-          );
-          database.execute('COMMIT');
-        } catch (_) {
-          database.execute('ROLLBACK');
-          rethrow;
-        }
-        database.close();
-        database = sqlite3.open(sqlitePath);
-        _configure(database);
-        _verifyRecords(database, records);
-        _checkIntegrity(database);
-        database.execute(
-          "UPDATE storage_metadata SET value = 'complete' WHERE key = 'hive_import_v1' AND value = 'imported'",
-        );
-        if (!_migrationComplete(database)) {
-          throw StateError('Migration verification marker was not persisted.');
-        }
+      // Stock SQLite silently ignores unknown pragmas. Refuse to write unless
+      // the linked library actually supports SQLCipher.
+      if (db.select('PRAGMA cipher_version').isEmpty) {
+        throw UnsupportedError('SQLCipher is unavailable.');
       }
-      _checkIntegrity(database);
-      return AccountStore._(database);
+      db.execute('''PRAGMA key = "x'$key'"''');
+      db.execute('PRAGMA busy_timeout = 3000');
+      db.execute('PRAGMA temp_store = MEMORY');
+      db.execute('PRAGMA synchronous = FULL');
+      if (create) {
+        db.execute('''CREATE TABLE accounts (
+          account_key TEXT PRIMARY KEY NOT NULL,
+          record TEXT NOT NULL,
+          position INTEGER NOT NULL
+        )''');
+        db.execute('CREATE INDEX display_order ON accounts (position)');
+        db.execute(
+          'CREATE TABLE settings (key TEXT PRIMARY KEY NOT NULL, value TEXT NOT NULL)',
+        );
+        db.execute('''CREATE TABLE changes (
+          account_key TEXT PRIMARY KEY NOT NULL,
+          remote_id TEXT NOT NULL UNIQUE,
+          revision TEXT, pending INTEGER NOT NULL
+        )''');
+        db.userVersion = 1;
+      }
+      if (db.userVersion != 1 ||
+          db.select('PRAGMA quick_check').single.values.single != 'ok') {
+        throw StateError('Unsupported or damaged vault.');
+      }
+      return AccountStore._(db);
     } catch (_) {
-      database.close();
+      db.close();
       rethrow;
     }
   }
 
-  static void _configure(Database database) {
-    database.execute('PRAGMA busy_timeout = 5000');
-    database.execute('PRAGMA synchronous = FULL');
-  }
-
-  static void _createSchema(Database database) {
-    database.execute('''CREATE TABLE IF NOT EXISTS accounts (
-      account_key TEXT PRIMARY KEY NOT NULL,
-      account_type INTEGER NOT NULL,
-      issuer TEXT NOT NULL,
-      name TEXT,
-      secret TEXT NOT NULL,
-      digits INTEGER NOT NULL,
-      period INTEGER NOT NULL
-    )''');
-    database.execute('BEGIN IMMEDIATE');
-    try {
-      final columns = database
-          .select('PRAGMA table_info(accounts)')
-          .map((row) => row['name'])
-          .toSet();
-      if (!columns.contains('algorithm')) {
-        database.execute(
-          "ALTER TABLE accounts ADD COLUMN algorithm TEXT NOT NULL DEFAULT 'sha1'",
-        );
-      }
-      if (!columns.contains('counter')) {
-        database.execute('ALTER TABLE accounts ADD COLUMN counter INTEGER');
-      }
-      if (!columns.contains('format')) {
-        database.execute(
-          "ALTER TABLE accounts ADD COLUMN format TEXT NOT NULL DEFAULT 'decimal'",
-        );
-      }
-      database.execute('COMMIT');
-    } catch (_) {
-      database.execute('ROLLBACK');
-      rethrow;
-    }
-    database.execute('''CREATE TABLE IF NOT EXISTS storage_metadata (
-      key TEXT PRIMARY KEY NOT NULL,
-      value TEXT NOT NULL
-    )''');
-  }
-
-  static bool _migrationComplete(Database database) => database
-      .select("SELECT value FROM storage_metadata WHERE key = 'hive_import_v1'")
-      .any((row) => row['value'] == 'complete');
-
-  static void _checkIntegrity(Database database) {
-    final result = database.select('PRAGMA quick_check');
-    if (result.length != 1 || result.single.values.single != 'ok') {
-      throw StateError(
-        'SQLite integrity check failed; storage was not opened.',
-      );
-    }
-  }
-
-  static void _insert(Database database, String key, AccountEntity account) {
-    database.execute(
-      '''INSERT INTO accounts
-      (account_key, account_type, issuer, name, secret, digits, period, algorithm, counter, format)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)''',
-      [
-        key,
-        account.type.index,
-        account.issuer,
-        account.name,
-        account.secret,
-        account.digits,
-        account.period,
-        account.algorithm.name,
-        account.counter,
-        account.format.name,
-      ],
-    );
-  }
-
-  static AccountEntity _decode(Row row) => AccountEntity()
-    ..type = AccountType.values[row['account_type'] as int]
-    ..issuer = row['issuer'] as String
-    ..name = row['name'] as String?
-    ..secret = row['secret'] as String
-    ..digits = row['digits'] as int
-    ..period = row['period'] as int
-    ..algorithm = Algorithm.values.byName(row['algorithm'] as String)
-    ..counter = row['counter'] as int?
-    ..format = OtpFormat.values.byName(row['format'] as String);
-
-  static void _verifyRecords(
-    Database database,
-    Map<String, AccountEntity> expected,
-  ) {
-    final rows = database.select('SELECT * FROM accounts');
-    if (rows.length != expected.length) {
-      throw StateError('Migration count verification failed.');
-    }
-    for (final row in rows) {
-      final value = expected[row['account_key']];
-      if (value == null ||
-          row['account_type'] != value.type.index ||
-          row['issuer'] != value.issuer ||
-          row['name'] != value.name ||
-          row['secret'] != value.secret ||
-          row['digits'] != value.digits ||
-          row['period'] != value.period ||
-          row['algorithm'] != value.algorithm.name ||
-          row['counter'] != value.counter ||
-          row['format'] != value.format.name) {
-        throw StateError('Migration record verification failed.');
-      }
-    }
-  }
-
-  Map<String, AccountEntity> get accounts => {
-    for (final row in _database.select('SELECT * FROM accounts ORDER BY rowid'))
-      row['account_key'] as String: _decode(row),
+  Map<String, Account> get accounts => {
+    for (final row in _database.select(
+      'SELECT account_key, record FROM accounts ORDER BY position, rowid',
+    ))
+      row['account_key'] as String: decodeAccount(row['record'] as String),
   };
 
-  Iterable<AccountEntity> get values => accounts.values;
-
-  Iterable<String> get keys => accounts.keys;
-
-  int get length =>
-      _database.select('SELECT COUNT(*) AS n FROM accounts').single['n'] as int;
-
-  AccountEntity? get(String key) {
+  Account? get(String key) {
     final rows = _database.select(
-      'SELECT * FROM accounts WHERE account_key = ?',
+      'SELECT record FROM accounts WHERE account_key = ?',
       [key],
     );
-    return rows.isEmpty ? null : _decode(rows.single);
+    return rows.isEmpty ? null : decodeAccount(rows.single['record'] as String);
   }
 
-  bool containsKey(String key) => get(key) != null;
+  String? setting(String key) =>
+      _database.select('SELECT value FROM settings WHERE key = ?', [
+            key,
+          ]).firstOrNull?['value']
+          as String?;
 
-  /// Inserts a complete batch or leaves every existing account unchanged.
-  void insertNewBatch(Map<String, AccountEntity> records) {
+  void setSetting(String key, String value) => _database.execute(
+    'INSERT OR REPLACE INTO settings (key, value) VALUES (?, ?)',
+    [key, value],
+  );
+
+  T _write<T>(T Function() operation) {
     _database.execute('BEGIN IMMEDIATE');
     try {
-      for (final entry in records.entries) {
-        final account = entry.value;
-        if (_database.select(
-          'SELECT 1 FROM accounts WHERE issuer = ? AND name IS ? LIMIT 1',
-          [account.issuer, account.name],
-        ).isNotEmpty) {
-          throw StateError('An account already exists.');
-        }
-        _insert(_database, entry.key, account);
-      }
+      final result = operation();
       _database.execute('COMMIT');
+      return result;
     } catch (_) {
-      _database.execute('ROLLBACK');
+      if (!_database.autocommit) _database.execute('ROLLBACK');
       rethrow;
     }
   }
 
-  void put(String key, AccountEntity value) {
+  void _expect(String key, Account? expected) {
+    if (get(key) != expected)
+      throw StateError('Account changed. Reopen it and try again.');
+  }
+
+  void _markChanged(String key) {
     _database.execute(
-      '''INSERT INTO accounts
-      (account_key, account_type, issuer, name, secret, digits, period, algorithm, counter, format)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-      ON CONFLICT(account_key) DO UPDATE SET
-      account_type=excluded.account_type, issuer=excluded.issuer,
-      name=excluded.name, secret=excluded.secret, digits=excluded.digits,
-      period=excluded.period, algorithm=excluded.algorithm, counter=excluded.counter, format=excluded.format''',
-      [
-        key,
-        value.type.index,
-        value.issuer,
-        value.name,
-        value.secret,
-        value.digits,
-        value.period,
-        value.algorithm.name,
-        value.counter,
-        value.format.name,
-      ],
+      'INSERT INTO changes (account_key, remote_id, pending) VALUES (?, ?, 1) '
+      'ON CONFLICT(account_key) DO UPDATE SET pending = 1',
+      [key, randomId()],
     );
   }
 
-  /// Atomically advances only the counter the caller actually observed.
-  void advanceHotp(
-    String key,
-    int expectedCounter, {
-    AccountEntity? expectedAccount,
-  }) {
-    if (expectedCounter < 0 || expectedCounter >= Hotp.maxCounter) {
-      throw StateError('Counter cannot be advanced.');
-    }
+  void _insert(String key, Account account) {
     _database.execute(
-      'UPDATE accounts SET counter = counter + 1 WHERE account_key = ? '
-      'AND account_type = ? AND counter = ?'
-      '${expectedAccount == null ? '' : ' AND issuer = ? AND name IS ? AND secret = ? AND algorithm = ? AND digits = ? AND period = ? AND format = ?'}',
-      [
-        key,
-        AccountType.HOTP.index,
-        expectedCounter,
-        if (expectedAccount != null) ...[
-          expectedAccount.issuer,
-          expectedAccount.name,
-          expectedAccount.secret,
-          expectedAccount.algorithm.name,
-          expectedAccount.digits,
-          expectedAccount.period,
-          expectedAccount.format.name,
-        ],
-      ],
+      'INSERT INTO accounts (account_key, record, position) '
+      'VALUES (?, ?, (SELECT COALESCE(MAX(position), -1) + 1 FROM accounts))',
+      [key, encodeAccount(account)],
     );
-    if (_database.updatedRows != 1) {
-      throw StateError('Account changed; reload before advancing.');
+    _markChanged(key);
+  }
+
+  /// Historical labels can be duplicates. Interactive batch imports require a
+  /// unique pair of service and username, including within the incoming batch.
+  void insertNewBatch(Map<String, Account> records, {bool migration = false}) {
+    _write(() {
+      final labels = migration
+          ? null
+          : accounts.values.map((a) => a.labels).toSet();
+      for (final entry in records.entries) {
+        if (labels?.add(entry.value.labels) == false) {
+          throw StateError('An account already exists.');
+        }
+        _insert(entry.key, entry.value);
+      }
+    });
+  }
+
+  void replaceIfUnchanged(String key, Account expected, Account value) =>
+      _write(() {
+        _expect(key, expected);
+        _database.execute(
+          'UPDATE accounts SET record = ? WHERE account_key = ?',
+          [encodeAccount(value), key],
+        );
+        _markChanged(key);
+      });
+
+  List<String> get keys => [
+    for (final row in _database.select(
+      'SELECT account_key FROM accounts ORDER BY position, rowid',
+    ))
+      row['account_key'] as String,
+  ];
+
+  void _applyOrder(List<String> order) {
+    final update = _database.prepare(
+      'UPDATE accounts SET position = ? WHERE account_key = ?',
+    );
+    try {
+      for (final (position, key) in order.indexed) {
+        update.execute([position, key]);
+      }
+    } finally {
+      update.close();
     }
   }
 
-  void delete(String key) {
+  void reorder(List<String> order) => _write(() {
+    final current = keys;
+    if (order.length != current.length || !order.toSet().containsAll(current)) {
+      throw StateError('Account list changed.');
+    }
+    _applyOrder(order);
+  });
+
+  int delete(String key, Account expected) => _write(() {
+    _expect(key, expected);
+    final index = keys.indexOf(key);
     _database.execute('DELETE FROM accounts WHERE account_key = ?', [key]);
-  }
+    _markChanged(key);
+    return index;
+  });
+
+  void restore(String key, Account account, int index) => _write(() {
+    _expect(key, null);
+    final order = keys;
+    _insert(key, account);
+    order.insert(min(index, order.length), key);
+    _applyOrder(order);
+  });
 
   void close() => _database.close();
 }

@@ -3,7 +3,7 @@ import 'dart:convert';
 import 'package:base32/base32.dart';
 import 'package:hotp/hotp.dart';
 
-import 'account.entity.dart';
+import 'account.dart';
 
 const maxProvisioningLength = 8192;
 const maxSecretLength = 4096;
@@ -24,12 +24,12 @@ String steamSecretFromBase64(String value) {
   }
 }
 
-class Provisioning(final AccountEntity account, {final String? labelIssuer}) {
+class Provisioning(final Account account, {final String? labelIssuer}) {
   bool get issuerMismatch =>
       labelIssuer != null && labelIssuer != account.issuer;
 }
 
-AccountEntity parseAccount(String value) => parseProvisioning(value).account;
+Account parseAccount(String value) => parseProvisioning(value).account;
 
 Provisioning parseProvisioning(String value) {
   if (value.length > maxProvisioningLength) {
@@ -40,6 +40,13 @@ Provisioning parseProvisioning(String value) {
   }
   try {
     final uri = Uri.parse(value);
+    if (uri.scheme == 'phonefactor' ||
+        uri.scheme == 'msauth' ||
+        uri.scheme == 'otpauth' && uri.host == 'provision') {
+      throw const FormatException(
+        'This QR activates Microsoft Authenticator. Choose “Set up a different authenticator app” in Security info, or ask your administrator to enable software OATH.',
+      );
+    }
     if (uri.scheme != 'otpauth' ||
         !{'totp', 'hotp'}.contains(uri.host) ||
         uri.userInfo.isNotEmpty ||
@@ -106,7 +113,7 @@ int _decimal(String value, String field, int maximum, {int minimum = 0}) {
 }
 
 /// Validates manual and QR inputs in the same way before storing either.
-AccountEntity accountFromFields({
+Account accountFromFields({
   required AccountType type,
   required String issuer,
   String? name,
@@ -140,24 +147,30 @@ AccountEntity accountFromFields({
       'Steam Guard requires SHA1 and a 30-second period.',
     );
   }
-  return AccountEntity()
-    ..type = type
-    ..issuer = issuer
-    ..name = name == '' ? null : name
-    ..secret = secret.toUpperCase()
-    ..algorithm = hash
-    ..format = format
-    ..digits = format == .steam ? 5 : _decimal(digits, 'Digits', 8, minimum: 6)
-    ..period = type == .TOTP
-        ? _decimal(period, 'Period', maxPeriod, minimum: 1)
-        : 30
-    ..counter = type == .HOTP
-        ? _decimal(counter ?? '', 'Counter', Hotp.maxCounter)
-        : null;
+  return Account(
+    issuer: issuer,
+    name: name == '' ? null : name,
+    otp: Otp(
+      type: type,
+      secret: secret.toUpperCase(),
+      algorithm: hash,
+      format: format,
+      digits: format == .steam ? 5 : _decimal(digits, 'Digits', 8, minimum: 6),
+      period: type == .TOTP
+          ? _decimal(period, 'Period', maxPeriod, minimum: 1)
+          : 30,
+      counter: type == .HOTP
+          ? _decimal(counter ?? '', 'Counter', Hotp.maxCounter)
+          : null,
+    ),
+  );
 }
 
 /// Legacy keys retain their original decoding; malformed records are not deleted.
-void validateAccount(AccountEntity account) {
+void validateAccount(Account value) {
+  final account = value.otp;
+  if (account == null)
+    throw const FormatException('Missing verification method.');
   final unpaddedLength = account.secret.replaceFirst(RegExp(r'=+$'), '').length;
   if ((account.type == .TOTP &&
           (account.period <= 0 || account.period > maxPeriod)) ||

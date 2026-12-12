@@ -5,7 +5,7 @@ import 'package:base32/base32.dart';
 import 'package:hotp/hotp.dart';
 import 'package:protobuf/protobuf.dart';
 
-import '../entities/account.entity.dart';
+import '../entities/account.dart';
 import '../entities/parse_account.dart';
 
 /// A single bounded Google Authenticator migration QR fragment.
@@ -14,7 +14,7 @@ class MigrationFragment(
   final int batchId,
   final int batchSize,
   final int batchIndex,
-  final List<AccountEntity> accounts,
+  final List<Account> accounts,
   final Uint8List _payload,
 ) {}
 
@@ -58,7 +58,7 @@ class MigrationBatch() {
     return true;
   }
 
-  List<AccountEntity> get accounts {
+  List<Account> get accounts {
     if (!complete) throw StateError('Batch is incomplete.');
     return List.unmodifiable([
       for (var i = 0; i < _size!; i++) ..._fragments[i]!.accounts,
@@ -119,7 +119,7 @@ MigrationFragment _readFragment(Uint8List bytes) {
     sizeLimit: _maxEncodedLength,
     recursionLimit: 4,
   );
-  final accounts = <AccountEntity>[];
+  final accounts = <Account>[];
   final seen = <int>{};
   int? version, size;
   // Protobuf scalar zero values may be omitted in proto3 encodings.
@@ -174,7 +174,7 @@ void _skipUnknown(CodedBufferReader reader, int tag, int wire) {
   }
 }
 
-AccountEntity _readAccount(Uint8List bytes) {
+Account _readAccount(Uint8List bytes) {
   final reader = CodedBufferReader(
     bytes,
     sizeLimit: _maxEncodedLength,

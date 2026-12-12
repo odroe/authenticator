@@ -1,424 +1,259 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:authenticator/entities/account.dart';
+import 'package:authenticator/entities/account_code.dart';
+import 'package:authenticator/repository.dart';
+import 'package:authenticator/storage/account_store.dart';
+import 'package:authenticator/storage/legacy_adapters.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hive/hive.dart';
 import 'package:sqlite3/sqlite3.dart';
 
-import '../../lib/entities/account.entity.dart';
-import '../../lib/storage/account_store.dart';
-
-AccountEntity synthetic(String issuer, {String? name, int period = 30}) =>
-    AccountEntity()
-      ..type = AccountType.TOTP
-      ..issuer = issuer
-      ..name = name
-      // Public RFC test seed, never a user's authentication secret.
-      ..secret = 'GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ'
-      ..digits = 6
-      ..period = period;
+import '../support.dart';
 
 void main() {
-  late Directory directory;
-  late String sqlitePath;
-  final opened = <AccountStore>[];
-
+  late Directory dir;
+  final open = <AccountStore>[];
   setUp(() async {
-    directory = await Directory.systemTemp.createTemp('auth-storage-test-');
-    sqlitePath = '${directory.path}/accounts.sqlite3';
-    Hive.init(directory.path);
+    dir = await Directory.systemTemp.createTemp('auth-vault-test-');
+    Hive.init(dir.path);
     if (!Hive.isAdapterRegistered(0))
       Hive.registerAdapter(AccountTypeAdapter());
-    if (!Hive.isAdapterRegistered(1))
-      Hive.registerAdapter(AccountEntityAdapter());
+    if (!Hive.isAdapterRegistered(1)) Hive.registerAdapter(AccountAdapter());
   });
   tearDown(() async {
-    for (final store in opened) {
+    for (final store in open) {
       store.close();
     }
-    opened.clear();
+    open.clear();
     await Hive.close();
-    await directory.delete(recursive: true);
+    await dir.delete(recursive: true);
   });
 
-  Future<AccountStore> open({LegacyAccountLoader? loader}) async {
-    final store = await AccountStore.open(
-      sqlitePath: sqlitePath,
-      legacyDirectory: directory.path,
-      legacyLoader: loader,
-    );
-    opened.add(store);
+  Future<AccountStore> unlock() async {
+    final store = await openTestStore(dir);
+    open.add(store);
     return store;
   }
 
-  Future<void> seed(Map<dynamic, AccountEntity> values) async {
-    final box = await Hive.openBox<AccountEntity>('accounts');
-    for (final entry in values.entries) {
-      await box.put(entry.key, entry.value);
-    }
+  Future<void> seedHive(Map<dynamic, Account> entries) async {
+    final box = await Hive.openBox<Account>('accounts');
+    await box.putAll(entries);
     await Hive.close();
   }
 
-  test(
-    'adds OTP fields to existing SQLite without changing old records',
-    () async {
-      final db = sqlite3.open(sqlitePath);
-      db.execute('''CREATE TABLE accounts (
+  File source(String name) => File('${dir.path}/accounts.$name');
+
+  void seedSqlite({String? phase = 'complete', bool extended = false}) {
+    final db = sqlite3.open(source('sqlite3').path);
+    db.execute('''CREATE TABLE accounts (
       account_key TEXT PRIMARY KEY NOT NULL, account_type INTEGER NOT NULL,
       issuer TEXT NOT NULL, name TEXT, secret TEXT NOT NULL,
-      digits INTEGER NOT NULL, period INTEGER NOT NULL
-    )''');
-      db.execute(
-        'CREATE TABLE storage_metadata (key TEXT PRIMARY KEY NOT NULL, value TEXT NOT NULL)',
-      );
-      db.execute(
-        "INSERT INTO storage_metadata VALUES ('hive_import_v1', 'complete')",
-      );
-      db.execute('INSERT INTO accounts VALUES (?, ?, ?, ?, ?, ?, ?)', [
-        'legacy',
-        AccountType.TOTP.index,
-        'Acme',
-        'alice',
-        'GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ',
-        8,
-        60,
+      digits INTEGER NOT NULL, period INTEGER NOT NULL)''');
+    db.execute(
+      'CREATE TABLE storage_metadata (key TEXT PRIMARY KEY, value TEXT NOT NULL)',
+    );
+    if (phase != null)
+      db.execute("INSERT INTO storage_metadata VALUES ('hive_import_v1', ?)", [
+        phase,
       ]);
-      db.close();
-      final store = await open(
-        loader: () async => throw StateError('unexpected import'),
-      );
-      final account = store.get('legacy')!;
-      expect(account.issuer, 'Acme');
-      expect(account.name, 'alice');
-      expect(account.digits, 8);
-      expect(account.period, 60);
-      expect(account.algorithm.name, 'sha1');
-      expect(account.counter, isNull);
-    },
-  );
-
-  test('HOTP advance persists and rejects a stale counter', () async {
-    final store = await open(loader: () async => {});
-    final account = synthetic('Acme')
-      ..type = AccountType.HOTP
-      ..counter = 7;
-    store.put('hotp', account);
-    store.advanceHotp('hotp', 7);
-    expect(() => store.advanceHotp('hotp', 7), throwsStateError);
-    expect(store.get('hotp')!.counter, 8);
-  });
-
-  test('failed HOTP writes leave the counter unchanged', () async {
-    final store = await open(loader: () async => {});
-    final account = synthetic('Acme')
-      ..type = AccountType.HOTP
-      ..counter = 7;
-    store.put('hotp', account);
-    final other = sqlite3.open(sqlitePath);
-    other.execute('''CREATE TRIGGER reject_advance BEFORE UPDATE ON accounts
-      BEGIN SELECT RAISE(ABORT, 'simulated write failure'); END''');
-    other.close();
-    expect(() => store.advanceHotp('hotp', 7), throwsA(isA<SqliteException>()));
-    expect(store.get('hotp')!.counter, 7);
-  });
-
-  test('advancement rejects a replaced account at the same counter', () async {
-    final store = await open(loader: () async => {});
-    final original = synthetic('Acme')
-      ..type = AccountType.HOTP
-      ..counter = 7;
-    store.put('hotp', original);
-    final replacement = synthetic('Acme')
-      ..type = AccountType.HOTP
-      ..counter = 7
-      ..secret = 'JBSWY3DPEHPK3PXP';
-    store.put('hotp', replacement);
-    expect(
-      () => store.advanceHotp('hotp', 7, expectedAccount: original),
-      throwsStateError,
-    );
-    expect(store.get('hotp')!.counter, 7);
-  });
-
-  test('batch insert rolls back if any identity conflicts', () async {
-    final store = await open(loader: () async => {});
-    store.put('existing', synthetic('Acme', name: 'alice'));
-    expect(
-      () => store.insertNewBatch({
-        'new': synthetic('Other', name: 'bob'),
-        'conflict': synthetic('Acme', name: 'alice'),
-      }),
-      throwsStateError,
-    );
-    expect(store.length, 1);
-    expect(store.get('new'), isNull);
-    expect(store.get('existing')!.issuer, 'Acme');
-  });
-
-  test(
-    'migrates actual Hive 2.0.4 fixture without changing source bytes',
-    () async {
-      // Generated with Hive 2.0.4 + the historical adapters on Dart 2.19.6.
-      // Embedded so compatibility does not depend on a separately copied file.
-      // All three records contain the public RFC test seed, not user data.
-      final original = base64Decode(
-        'egAAAAETUkZDIEZpeHR1cmUgMDp1c2VyMCEGACABAQQNAAAAUkZDIEZpeHR1cmUgMAIEBQAAAHVzZXIwAwQgAAAAR0VaREdOQlZHWTNUUU9KUUdFWkRHTkJWR1kzVFFPSlEEAQAAAAAAABhABQEAAAAAAAA+QMkxd3NwAAAAARJSRkMgRml4dHVyZSAxOm51bGwhBgAgAQEEDQAAAFJGQyBGaXh0dXJlIDECAAMEIAAAAEdFWkRHTkJWR1kzVFFPSlFHRVpER05CVkdZM1RRT0pRBAEAAAAAAAAYQAUBAAAAAAAAPkCPjue/egAAAAETUkZDIEZpeHR1cmUgMjp1c2VyMiEGACABAQQNAAAAUkZDIEZpeHR1cmUgMgIEBQAAAHVzZXIyAwQgAAAAR0VaREdOQlZHWTNUUU9KUUdFWkRHTkJWR1kzVFFPSlEEAQAAAAAAABhABQEAAAAAAAA+QHMKaDA=',
-      );
-      final source = File('${directory.path}/accounts.hive');
-      await source.writeAsBytes(original, flush: true);
-      final store = await open();
-      expect(store.length, 3);
-      for (var index = 0; index < 3; index++) {
-        final name = index == 1 ? null : 'user$index';
-        final record = store.get('RFC Fixture $index:$name');
-        expect(record, isNotNull);
-        expect(record!.type, AccountType.TOTP);
-        expect(record.issuer, 'RFC Fixture $index');
-        expect(record.name, name);
-        expect(record.secret, 'GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ');
-        expect(record.digits, 6);
-        expect(record.period, 30);
-      }
-      expect(await source.readAsBytes(), original);
-    },
-  );
-
-  test(
-    'migrates multiple records and nullable names without altering Hive bytes',
-    () async {
-      await seed({
-        'First:a': synthetic('First', name: 'a'),
-        'Second:null': synthetic('Second'),
-        'Third:b': synthetic('Third', name: 'b'),
-      });
-      final original = await File('${directory.path}/accounts.hive')
-          .readAsBytes();
-      final store = await open();
-      expect(store.length, 3);
-      expect(store.get('Second:null')!.name, isNull);
-      expect(store.get('First:a')!.issuer, 'First');
-      expect(
-        await File('${directory.path}/accounts.hive').readAsBytes(),
-        original,
-      );
-      expect(
-        Directory('${directory.path}/.account-migration').existsSync(),
-        isFalse,
-      );
-    },
-  );
-
-  test('preserves malformed legacy values for per-item UI handling', () async {
-    final record = synthetic('Invalid', period: 0)
-      ..secret = ''
-      ..digits = -2;
-    await seed({'Invalid:null': record});
-    final store = await open();
-    expect(store.get('Invalid:null')!.period, 0);
-    expect(store.get('Invalid:null')!.secret, '');
-    expect(store.get('Invalid:null')!.digits, -2);
-  });
-
-  test(
-    'new installs and repeated reopen persist SQLite updates and deletes',
-    () async {
-      var store = await open();
-      expect(store.length, 0);
-      store.put('A:null', synthetic('A'));
-      store.put('B:null', synthetic('B'));
-      store.put('A:null', synthetic('A', name: 'updated'));
-      store.delete('B:null');
-      for (var restart = 0; restart < 3; restart++) {
-        store.close();
-        opened.remove(store);
-        store = await open();
-        expect(store.length, 1);
-        expect(store.get('A:null')!.name, 'updated');
-      }
-    },
-  );
-
-  test(
-    'completed migration never reimports deleted or stale Hive records',
-    () async {
-      await seed({'A:null': synthetic('A')});
-      var store = await open();
-      store.delete('A:null');
-      store.put('B:null', synthetic('B'));
-      store.close();
-      opened.remove(store);
-      store = await open(
-        loader: () async => throw StateError('must not read legacy again'),
-      );
-      expect(store.containsKey('A:null'), isFalse);
-      expect(store.containsKey('B:null'), isTrue);
-    },
-  );
-
-  test('corrupt Hive fails closed, leaves bytes intact, and retries after source repair', () async {
-    await seed({'A:null': synthetic('A')});
-    final source = File('${directory.path}/accounts.hive');
-    final original = await source.readAsBytes();
-    final corrupt = [...original, 1, 2, 3];
-    await source.writeAsBytes(corrupt, flush: true);
-    await expectLater(open(), throwsA(anything));
-    expect(await source.readAsBytes(), corrupt);
-    await source.writeAsBytes(original, flush: true); // synthetic fixture only
-    final store = await open();
-    expect(store.length, 1);
-  });
-
-  test('both original Hive and compaction files remain untouched', () async {
-    await seed({'A:null': synthetic('A')});
-    final original = await File('${directory.path}/accounts.hive')
-        .readAsBytes();
-    final compacted = File('${directory.path}/accounts.hivec');
-    await compacted.writeAsBytes(original, flush: true);
-    await open();
-    expect(await compacted.readAsBytes(), original);
-    expect(
-      await File('${directory.path}/accounts.hive').readAsBytes(),
-      original,
-    );
-  });
-
-  test(
-    'compaction-only original is read from copy without renaming original',
-    () async {
-      await seed({'A:null': synthetic('A')});
-      final source = File('${directory.path}/accounts.hive');
-      final original = await source.readAsBytes();
-      await source.rename(
-        '${directory.path}/accounts.hivec',
-      ); // synthetic fixture only
-      final store = await open();
-      expect(store.length, 1);
-      expect(await source.exists(), isFalse);
-      expect(
-        await File('${directory.path}/accounts.hivec').readAsBytes(),
-        original,
-      );
-    },
-  );
-
-  test(
-    'non-string legacy keys block rather than silently change identity',
-    () async {
-      await seed({42: synthetic('A')});
-      final original = await File('${directory.path}/accounts.hive')
-          .readAsBytes();
-      await expectLater(open(), throwsStateError);
-      expect(
-        await File('${directory.path}/accounts.hive').readAsBytes(),
-        original,
-      );
-    },
-  );
-
-  test(
-    'mid-insert failure rolls back all records and marker, then retry succeeds',
-    () async {
-      await expectLater(
-        open(
-          loader: () async => {'good': synthetic('A'), 'bad': AccountEntity()},
-        ),
-        throwsA(anything),
-      );
-      final db = sqlite3.open(sqlitePath);
-      expect(db.select('SELECT COUNT(*) AS n FROM accounts').single['n'], 0);
-      expect(db.select('SELECT * FROM storage_metadata'), isEmpty);
-      db.close();
-      final store = await open(loader: () async => {'good': synthetic('A')});
-      expect(store.length, 1);
-    },
-  );
-
-  test(
-    'restart after import commit verifies existing records without duplication',
-    () async {
-      await seed({'A:null': synthetic('A')});
-      var store = await open();
-      store.close();
-      opened.remove(store);
-      final db = sqlite3.open(sqlitePath);
-      db.execute("UPDATE storage_metadata SET value='imported'");
-      db.close();
-      store = await open();
-      expect(store.length, 1);
-    },
-  );
-
-  test(
-    'unverified import mismatch blocks switch without overwriting either store',
-    () async {
-      await seed({'A:null': synthetic('A')});
-      var store = await open();
-      store.close();
-      opened.remove(store);
-      final db = sqlite3.open(sqlitePath);
-      db.execute("UPDATE storage_metadata SET value='imported'");
-      db.execute("UPDATE accounts SET issuer='changed'");
-      db.close();
-      await expectLater(open(), throwsStateError);
-      final check = sqlite3.open(sqlitePath);
-      expect(
-        check.select('SELECT issuer FROM accounts').single['issuer'],
-        'changed',
-      );
-      expect(
-        check.select('SELECT value FROM storage_metadata').single['value'],
-        'imported',
-      );
-      check.close();
-    },
-  );
-
-  test(
-    'adds Steam format to the previous schema without changing counters',
-    () async {
-      final db = sqlite3.open(sqlitePath);
-      db.execute('''CREATE TABLE accounts (
-      account_key TEXT PRIMARY KEY NOT NULL, account_type INTEGER NOT NULL,
-      issuer TEXT NOT NULL, name TEXT, secret TEXT NOT NULL, digits INTEGER NOT NULL,
-      period INTEGER NOT NULL, algorithm TEXT NOT NULL, counter INTEGER
-    )''');
-      db.execute(
-        'CREATE TABLE storage_metadata (key TEXT PRIMARY KEY NOT NULL, value TEXT NOT NULL)',
-      );
-      db.execute(
-        "INSERT INTO storage_metadata VALUES ('hive_import_v1', 'complete')",
-      );
-      db.execute('INSERT INTO accounts VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)', [
-        'old',
-        AccountType.HOTP.index,
-        'Acme',
-        'alice',
-        'GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ',
-        8,
-        30,
-        'sha256',
-        42,
+    for (final key in ['z', 'a']) {
+      db.execute('INSERT INTO accounts VALUES (?, 1, ?, NULL, ?, 6, 30)', [
+        key,
+        key,
+        publicSeed,
       ]);
-      db.close();
-      final store = await open(
-        loader: () async => throw StateError('unexpected import'),
+    }
+    if (extended) {
+      db.execute(
+        "ALTER TABLE accounts ADD COLUMN algorithm TEXT NOT NULL DEFAULT 'sha256'",
       );
-      final account = store.get('old')!;
-      expect(account.format, OtpFormat.decimal);
-      expect(account.counter, 42);
-      expect(account.algorithm.name, 'sha256');
-      expect(account.digits, 8);
-    },
-  );
-
-  test('unknown unmarked SQLite records are never overwritten', () async {
-    var store = await open();
-    store.put('existing', synthetic('Existing'));
-    store.close();
-    opened.remove(store);
-    final db = sqlite3.open(sqlitePath);
-    db.execute('DELETE FROM storage_metadata');
+      db.execute('ALTER TABLE accounts ADD COLUMN counter INTEGER');
+      db.execute(
+        "ALTER TABLE accounts ADD COLUMN format TEXT NOT NULL DEFAULT 'decimal'",
+      );
+      db.execute(
+        "UPDATE accounts SET account_type=0, counter=42 WHERE account_key='a'",
+      );
+    }
     db.close();
-    await expectLater(open(), throwsStateError);
+  }
+
+  test('encrypted logins survive restart, reject another key and hide all fields on disk', () async {
+    final store = await unlock();
+    final login =
+        fixtureAccount(
+          'Private fixture',
+          name: 'example@test.invalid',
+          counter: 7,
+        ).copyWith(
+          password: 'synthetic-password-secret',
+          recoveryCodes: ['recovery-123'],
+          notes: 'private-notes',
+        );
+    store.insertNewBatch({'stable': login});
+    store.close();
+    open.remove(store);
+    final files = filesFor(dir);
+    await expectLater(files.open('0' * 64), throwsA(isA<SqliteException>()));
+    await expectLater(files.open(''), throwsStateError);
+    final reopened = await unlock();
+    expect(reopened.get('stable'), login);
+    for (final file in dir.listSync(recursive: true).whereType<File>()) {
+      final bytes = latin1.decode(await file.readAsBytes());
+      for (final value in [
+        publicSeed,
+        login.issuer,
+        login.password,
+        login.notes,
+        login.recoveryCodes.single,
+      ]) {
+        expect(
+          bytes.contains(value),
+          isFalse,
+          reason: 'Plaintext in ${file.uri.pathSegments.last}',
+        );
+      }
+    }
   });
+
+  test('real Hive 2.0.4 import verifies nullable names and compaction files before cleanup', () async {
+    // Generated with the historical adapters on Dart 2.19.6, public RFC seed.
+    final original = base64Decode(
+      'egAAAAETUkZDIEZpeHR1cmUgMDp1c2VyMCEGACABAQQNAAAAUkZDIEZpeHR1cmUgMAIEBQAAAHVzZXIwAwQgAAAAR0VaREdOQlZHWTNUUU9KUUdFWkRHTkJWR1kzVFFPSlEEAQAAAAAAABhABQEAAAAAAAA+QMkxd3NwAAAAARJSRkMgRml4dHVyZSAxOm51bGwhBgAgAQEEDQAAAFJGQyBGaXh0dXJlIDECAAMEIAAAAEdFWkRHTkJWR1kzVFFPSlFHRVpER05CVkdZM1RRT0pRBAEAAAAAAAAYQAUBAAAAAAAAPkCPjue/egAAAAETUkZDIEZpeHR1cmUgMjp1c2VyMiEGACABAQQNAAAAUkZDIEZpeHR1cmUgMgIEBQAAAHVzZXIyAwQgAAAAR0VaREdOQlZHWTNUUU9KUUdFWkRHTkJWR1kzVFFPSlEEAQAAAAAAABhABQEAAAAAAAA+QHMKaDA=',
+    );
+    await source('hivec').writeAsBytes(original, flush: true);
+    await File('${dir.path}/unrelated.hive').writeAsString('other');
+    final store = await unlock();
+    for (var i = 0; i < 3; i++) {
+      final name = i == 1 ? null : 'user$i';
+      final account = store.get('RFC Fixture $i:$name')!;
+      expect(account, fixtureAccount('RFC Fixture $i', name: name));
+      expect(
+        accountCode(account, at: DateTime.fromMillisecondsSinceEpoch(59000)),
+        '287082',
+      );
+    }
+    expect(source('hivec').existsSync(), isFalse);
+    expect(File('${dir.path}/unrelated.hive').existsSync(), isTrue);
+    expect(store.setting('migrated'), 'true');
+  });
+
+  test('corruption, incomplete sources and disk failure preserve original Hive for retry', () async {
+    await seedHive({'old': fixtureAccount('Acme')});
+    final original = await source('hive').readAsBytes();
+    await source('hive').writeAsBytes([...original, 1, 2, 3]);
+    await expectLater(unlock(), throwsA(anything));
+    expect(filesFor(dir).exists, isFalse);
+    expect(await source('hive').readAsBytes(), [...original, 1, 2, 3]);
+    await source('hive').writeAsBytes(original);
+    final staging = Directory('${filesFor(dir).database.path}.import');
+    await staging.create();
+    await expectLater(unlock(), throwsA(anything));
+    expect(await source('hive').readAsBytes(), original);
+    await staging.delete();
+    expect((await unlock()).get('old')!.issuer, 'Acme');
+    expect(await source('hive').exists(), isFalse);
+  });
+
+  test('non-string legacy identities are never silently rewritten', () async {
+    await seedHive({42: fixtureAccount('Acme')});
+    await expectLater(unlock(), throwsStateError);
+    expect(source('hive').existsSync(), isTrue);
+  });
+
+  test('malformed credentials survive migration for per-item repair', () async {
+    final item = fixtureAccount('Damaged', period: 0, digits: -2, secret: '');
+    await seedHive({'key': item});
+    expect((await unlock()).get('key'), item);
+  });
+
+  for (final extended in [false, true]) {
+    test(
+      'SQLite migration preserves order, legacy defaults and counter, extended=$extended',
+      () async {
+        seedSqlite(extended: extended);
+        await seedHive({'stale': fixtureAccount('Deleted')});
+        final store = await unlock();
+        expect(store.keys, ['z', 'a']);
+        expect(store.get('a')!.otp!.counter, extended ? 42 : null);
+        expect(
+          store.get('a')!.otp!.algorithm.name,
+          extended ? 'sha256' : 'sha1',
+        );
+        expect(filesFor(dir).legacy.artifacts, isEmpty);
+        store.delete('z', store.get('z')!);
+        expect((await unlock()).keys, ['a']);
+      },
+    );
+  }
+
+  test('interrupted import compares both sources before switching and never resurrects stale data', () async {
+    seedSqlite(phase: 'imported');
+    await seedHive({'z': fixtureAccount('Wrong')});
+    await expectLater(unlock(), throwsStateError);
+    expect(filesFor(dir).exists, isFalse);
+    expect(source('sqlite3').existsSync(), isTrue);
+    await seedHive({'z': fixtureAccount('z'), 'a': fixtureAccount('a')});
+    expect((await unlock()).keys, ['z', 'a']);
+  });
+
+  test('unmarked SQLite records block a destructive migration', () async {
+    seedSqlite(phase: null);
+    await expectLater(unlock(), throwsStateError);
+    expect(source('sqlite3').existsSync(), isTrue);
+  });
+
+  test('atomic changes reject stale counters, order and partial import after restart', () async {
+    final store = await unlock();
+    final original = fixtureAccount('Acme', counter: 7);
+    final other = fixtureAccount('Other');
+    store.insertNewBatch({'k': original, 'o': other});
+    final advanced = original.copyWith(otp: original.otp!.next());
+    store.replaceIfUnchanged('k', original, advanced);
+    expect(
+      () => store.replaceIfUnchanged('k', original, other),
+      throwsStateError,
+    );
+    expect(() => store.delete('k', original), throwsStateError);
+    expect(() => store.reorder(['k', 'k']), throwsStateError);
+    expect(
+      () => store.insertNewBatch({'x': fixtureAccount('New'), 'y': original}),
+      throwsStateError,
+    );
+    store.replaceIfUnchanged('k', advanced, advanced.copyWith(issuer: '新服务'));
+    store.reorder(['o', 'k']);
+    final restored = await unlock();
+    expect(restored.keys, ['o', 'k']);
+    expect(restored.get('k')!.otp!.counter, 8);
+    expect(restored.get('k')!.issuer, '新服务');
+    expect(restored.get('x'), isNull);
+  });
+
+  test(
+    'write failures never publish a new order, code, or pending deletion',
+    () async {
+      final store = await unlock();
+      final account = fixtureAccount('Acme', counter: 1);
+      store.insertNewBatch({'k': account, 'o': fixtureAccount('Other')});
+      final repo = AccountRepository(store);
+      final other = rawDatabase(dir);
+      for (final verb in ['UPDATE', 'DELETE']) {
+        other.execute(
+          "CREATE TRIGGER reject_$verb BEFORE $verb ON accounts "
+          "WHEN OLD.account_key='k' BEGIN SELECT RAISE(ABORT, 'test failure'); END",
+        );
+      }
+      other.close();
+      final fails = throwsA(isA<SqliteException>());
+      expect(() => repo.advanceHotp('k', account), fails);
+      expect(() => repo.reorder(['o', 'k']), fails);
+      expect(() => repo.delete('k', account), fails);
+      expect(repo.undoLabel, isNull);
+      expect(repo.items.keys, ['k', 'o']);
+      expect(store.keys, ['k', 'o']);
+      expect(store.get('k')!.otp!.counter, 1);
+    },
+  );
 }
