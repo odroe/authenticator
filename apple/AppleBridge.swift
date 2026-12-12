@@ -2,19 +2,26 @@ import AuthenticationServices
 import CloudKit
 import Foundation
 import LocalAuthentication
+import UniformTypeIdentifiers
+import Vision
 #if os(macOS)
 import FlutterMacOS
 #else
 import Flutter
+import PhotosUI
 #endif
 
 @MainActor
-final class AppleBridge {
+final class AppleBridge: NSObject {
     private let channel: FlutterMethodChannel
     private var exchange: Task<Void, Never>?
+    #if os(iOS)
+    private var pickerResult: CheckedContinuation<Data?, Error>?
+    #endif
 
     init(messenger: FlutterBinaryMessenger) {
         channel = FlutterMethodChannel(name: "odroe.ootp.authenticator/vault", binaryMessenger: messenger)
+        super.init()
         channel.setMethodCallHandler { [weak self] call, result in
             self?.handle(call, result: result)
         }
@@ -52,12 +59,29 @@ final class AppleBridge {
                 switch call.method {
                 case "configuration":
                     var values = ["path": try SharedVault.directory().path]
-                    if SharedVault.connected { values["group"] = try SharedVault.group() }
+                    if SharedVault.connected {
+                        values["group"] = try SharedVault.group()
+                        if #available(iOS 17, macOS 14, *) { values["passkeys"] = "available" }
+                    }
                     result(values)
+                case "autoFillSettings" where SharedVault.connected:
+                    guard #available(iOS 17, macOS 14, *) else { throw VaultFailure.unsupported }
+                    try await ASSettingsHelper.openCredentialProviderAppSettings()
+                    result(nil)
                 case "copy":
                     guard let value = call.arguments as? String else { throw VaultFailure.unsupported }
                     try copy(value)
                     result(nil)
+                case "readQR":
+                    guard let data = try await pickImage() else { result(nil); return }
+                    result(try await Task.detached(priority: .userInitiated) {
+                        let request = VNDetectBarcodesRequest()
+                        request.symbologies = [.qr]
+                        try VNImageRequestHandler(data: data).perform([request])
+                        let codes = request.results?.compactMap(\.payloadStringValue) ?? []
+                        guard codes.count == 1 else { throw VaultFailure.unsupported }
+                        return codes[0]
+                    }.value)
                 case "passkeys":
                     result(try Passkey.all().map { ["id": $0.id, "domain": $0.domain, "username": $0.username] })
                 case "deletePasskey":
@@ -92,6 +116,29 @@ final class AppleBridge {
         if call.method == "sync" || call.method == "enroll" { exchange = task }
     }
 
+    private func pickImage() async throws -> Data? {
+        #if os(macOS)
+        let panel = NSOpenPanel()
+        panel.allowedContentTypes = [.image]
+        panel.canChooseDirectories = false
+        guard await panel.begin() == .OK, let url = panel.url else { return nil }
+        return try Data(contentsOf: url, options: .mappedIfSafe)
+        #else
+        let scenes = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
+        guard let root = scenes.first(where: { $0.activationState == .foregroundActive })?.keyWindow?.rootViewController,
+              root.presentedViewController == nil, pickerResult == nil else { throw VaultFailure.unavailable }
+        var config = PHPickerConfiguration()
+        config.filter = .images
+        config.selectionLimit = 1
+        let picker = PHPickerViewController(configuration: config)
+        picker.delegate = self
+        return try await withCheckedThrowingContinuation { continuation in
+            pickerResult = continuation
+            root.present(picker, animated: true)
+        }
+        #endif
+    }
+
     private func copy(_ value: String) throws {
         #if os(macOS)
         let board = NSPasteboard.general
@@ -111,3 +158,18 @@ final class AppleBridge {
         #endif
     }
 }
+
+#if os(iOS)
+extension AppleBridge: PHPickerViewControllerDelegate {
+    func picker(_ picker: PHPickerViewController, didFinishPicking results: [PHPickerResult]) {
+        picker.dismiss(animated: true)
+        let reply = pickerResult
+        pickerResult = nil
+        guard let selected = results.first else { reply?.resume(returning: nil); return }
+        selected.itemProvider.loadDataRepresentation(forTypeIdentifier: UTType.image.identifier) { data, error in
+            if let error { reply?.resume(throwing: error) }
+            else { reply?.resume(returning: data) }
+        }
+    }
+}
+#endif

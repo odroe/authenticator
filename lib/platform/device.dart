@@ -32,6 +32,7 @@ class const Passkey(
 abstract interface class DeviceAccess() {
   VaultFiles get files;
   bool get appleServices;
+  bool get supportsPasskeys;
   Future<LockAfter> readPolicy();
   Future<void> savePolicy(LockAfter policy);
   Future<bool> authenticate(String reason);
@@ -46,6 +47,7 @@ class Device._(
   final VaultFiles files,
   final FlutterSecureStorage _keys,
   final bool appleServices,
+  final bool supportsPasskeys,
 ) implements DeviceAccess {
   static const _service = 'odroe.ootp.authenticator.vault';
   static const _key = 'databaseKey';
@@ -81,6 +83,7 @@ class Device._(
         ),
       ),
       group != null,
+      settings?['passkeys'] == 'available',
     );
   }
 

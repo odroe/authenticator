@@ -29,6 +29,7 @@ class VaultSession(final Future<DeviceAccess> Function() _prepare)
   bool authFailed = false;
   bool passkeyError = false;
   bool get appleServices => _device?.appleServices ?? false;
+  bool get supportsPasskeys => _device?.supportsPasskeys ?? false;
   List<Passkey> passkeys = const [];
   Timer? _timeout;
   DateTime? _left;
@@ -99,7 +100,7 @@ class VaultSession(final Future<DeviceAccess> Function() _prepare)
   }
 
   Future<void> refreshPasskeys() async {
-    if (!appleServices || status != .ready) return;
+    if (!supportsPasskeys || status != .ready) return;
     final generation = _generation;
     try {
       final list = await _device!.passkeys();
@@ -134,7 +135,9 @@ class VaultSession(final Future<DeviceAccess> Function() _prepare)
       _left = null;
       unawaited(sync?.run());
       unawaited(refreshPasskeys());
-    } else if (state == .hidden || state == .paused || state == .detached ||
+    } else if (state == .hidden ||
+        state == .paused ||
+        state == .detached ||
         state == .inactive && Platform.isMacOS && status == .ready && !busy) {
       if (_left == null && policy.delay != null) {
         _left = DateTime.now();

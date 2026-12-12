@@ -6,7 +6,7 @@ import 'manual_account.screen.dart';
 import 'google_import.screen.dart';
 import '../import/google_migration.dart';
 
-import '../entities/account.entity.dart';
+import '../entities/account.dart';
 import '../entities/parse_account.dart';
 import '../repository.dart';
 import 'widgets/account.card.dart';
@@ -28,7 +28,7 @@ class _HomeScreenState() extends State<HomeScreen> {
     });
   }
 
-  Iterable<MapEntry<String, AccountEntity>> searchAccounts() =>
+  Iterable<MapEntry<String, Account>> searchAccounts() =>
       accounts.entries.where((entry) {
         final element = entry.value;
         if (keywords.isEmpty) return true;
@@ -78,7 +78,7 @@ class _HomeScreenState() extends State<HomeScreen> {
     if (choice == 'scan') {
       await scanQR();
     } else if (choice == 'manual') {
-      final account = await Navigator.of(context).push<AccountEntity>(
+      final account = await Navigator.of(context).push<Account>(
         CupertinoPageRoute(builder: (_) => const ManualAccountScreen()),
       );
       if (mounted && account != null) await reviewAndSave(account);
@@ -86,7 +86,7 @@ class _HomeScreenState() extends State<HomeScreen> {
   }
 
   Future<void> reviewAndSave(
-    AccountEntity account, {
+    Account account, {
     String? labelIssuer,
   }) async {
     final mismatch = labelIssuer != null && labelIssuer != account.issuer;

@@ -26,7 +26,6 @@ dependencies:
   hotp: ^0.2.0
   local_auth: ^3.0.0
   mobile_scanner: ^7.5.0
-  percent_indicator: ^4.2.5
   path_provider: ^2.1.6
   pointycastle: ^4.0.0
   protobuf: ^6.0.0
