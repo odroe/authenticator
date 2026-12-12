@@ -298,35 +298,56 @@ class const Field(
       children: [
         Padding(
           padding: const EdgeInsets.only(left: 3, bottom: 6),
-          child: Text(
-            label,
-            style: context.type(14, weight: .w500, color: context.muted),
+          child: ExcludeSemantics(
+            child: Text(
+              label,
+              style: context.type(14, weight: .w500, color: context.muted),
+            ),
           ),
         ),
-        CupertinoTextField(
-          controller: controller,
-          placeholder: hint,
-          obscureText: obscure,
-          autofocus: autofocus,
-          autocorrect: false,
-          enableSuggestions: false,
-          smartDashesType: .disabled,
-          smartQuotesType: .disabled,
-          minLines: lines,
-          maxLines: lines == 1 ? 1 : null,
-          maxLength: maxLength,
-          keyboardType:
-              keyboardType ??
-              (lines == 1 ? TextInputType.text : TextInputType.multiline),
-          textInputAction: lines == 1 ? .next : .newline,
-          suffix: suffix,
-          onChanged: onChanged,
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
-          style: context.type(16),
+        DecoratedBox(
           decoration: BoxDecoration(
             color: context.surface,
             border: Border.all(color: context.line),
             borderRadius: BorderRadius.circular(13),
+          ),
+          child: Row(
+            children: [
+              Expanded(
+                child: Semantics(
+                  label: label,
+                  child: CupertinoTextField(
+                    controller: controller,
+                    placeholder: hint,
+                    placeholderStyle: context.type(16, color: context.muted),
+                    obscureText: obscure,
+                    autofocus: autofocus,
+                    autocorrect: false,
+                    enableIMEPersonalizedLearning: false,
+                    enableSuggestions: false,
+                    smartDashesType: .disabled,
+                    smartQuotesType: .disabled,
+                    minLines: lines,
+                    maxLines: lines == 1 ? 1 : null,
+                    maxLength: maxLength,
+                    keyboardType:
+                        keyboardType ??
+                        (lines == 1
+                            ? TextInputType.text
+                            : TextInputType.multiline),
+                    textInputAction: lines == 1 ? .next : .newline,
+                    onChanged: onChanged,
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 14,
+                      vertical: 13,
+                    ),
+                    style: context.type(16),
+                    decoration: null,
+                  ),
+                ),
+              ),
+              ?suffix,
+            ],
           ),
         ),
       ],

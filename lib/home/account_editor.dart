@@ -187,28 +187,25 @@ class _AccountEditorState() extends State<AccountEditor> {
             () => setState(() => revealPassword = !revealPassword),
           ),
         ),
-        Align(
-          alignment: Alignment.centerLeft,
-          child: CupertinoButton(
-            padding: EdgeInsets.zero,
-            onPressed: generate,
-            child: Row(
-              mainAxisSize: .min,
-              children: [
-                const Icon(CupertinoIcons.wand_stars, size: 19),
-                const SizedBox(width: 7),
-                Flexible(
-                  child: Text(
-                    context.t('Generate password', '生成密码'),
-                    style: context.type(
-                      16,
-                      color: context.accent,
-                      weight: .w500,
-                    ),
-                  ),
+        CupertinoButton(
+          padding: EdgeInsets.zero,
+          onPressed: generate,
+          child: Row(
+            children: [
+              const Icon(CupertinoIcons.wand_stars, size: 19),
+              const SizedBox(width: 7),
+              Expanded(
+                child: Text(
+                  context.t('Generate password', '生成密码'),
+                  style: context.type(16, color: context.accent, weight: .w500),
                 ),
-              ],
-            ),
+              ),
+              Icon(
+                CupertinoIcons.chevron_right,
+                size: 15,
+                color: context.muted,
+              ),
+            ],
           ),
         ),
         const SizedBox(height: 12),

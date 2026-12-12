@@ -1,0 +1,140 @@
+import 'dart:async';
+import 'dart:io';
+
+import 'package:authenticator/app.dart';
+import 'package:authenticator/home/account_editor.dart';
+import 'package:authenticator/platform/device.dart';
+import 'package:authenticator/session.dart';
+import 'package:authenticator/storage/vault_files.dart';
+import 'package:cupertino_ui/cupertino_ui.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+import 'support.dart';
+
+class _Device(final VaultFiles files) implements DeviceAccess {
+  LockAfter policy = LockAfter.minute;
+  bool verified = false;
+  int reads = 0;
+  int prompts = 0;
+  Completer<bool>? prompt;
+  @override
+  bool get appleServices => false;
+  @override
+  bool get supportsPasskeys => false;
+  @override
+  Future<String> databaseKey() async {
+    reads++;
+    return testKey;
+  }
+
+  @override
+  Future<LockAfter> readPolicy() async => policy;
+  @override
+  Future<bool> authenticate(String reason) async {
+    prompts++;
+    if (prompt != null) return prompt!.future;
+    return verified;
+  }
+
+  @override
+  Future<void> savePolicy(LockAfter value) async => policy = value;
+  @override
+  Future<List<Passkey>> passkeys() async => [];
+  @override
+  Future<void> deletePasskey(String id) async =>
+      throw UnsupportedError('not available');
+}
+
+void main() {
+  late Directory dir;
+  late _Device device;
+  late VaultSession session;
+  setUp(() async {
+    dir = await Directory.systemTemp.createTemp('session-test-');
+    device = _Device(filesFor(dir));
+    session = VaultSession(() async => device);
+  });
+  tearDown(() async {
+    session.dispose();
+    await dir.delete(recursive: true);
+  });
+
+  test(
+    'cold start, cancelled and stale prompts never read the vault key',
+    () async {
+      await session.start();
+      expect(session.status, VaultStatus.locked);
+      expect(device.prompts, 0);
+      await session.start(reason: 'Unlock');
+      expect(session.status, VaultStatus.locked);
+      device.prompt = Completer<bool>();
+      final unlocking = session.start(reason: 'Unlock');
+      await session.start(reason: 'Duplicate');
+      expect(device.prompts, 2);
+      session.lock();
+      device.prompt!.complete(true);
+      await unlocking;
+      expect(session.repository, isNull);
+      expect(device.reads, 0);
+    },
+  );
+
+  test('changing the lock policy requires successful verification, including disabling it', () async {
+    device.policy = LockAfter.off;
+    await session.start();
+    expect(await session.changePolicy(.immediately, 'Enable'), isFalse);
+    expect(device.policy, LockAfter.off);
+    device.verified = true;
+    expect(await session.changePolicy(.immediately, 'Enable'), isTrue);
+    device.verified = false;
+    expect(await session.changePolicy(.off, 'Disable'), isFalse);
+    session.lifecycle(.hidden);
+    expect(session.status, VaultStatus.locked);
+    expect(session.repository, isNull);
+  });
+
+  testWidgets(
+    'privacy cover hides semantics, timeout tears down edits, history, undo and the database',
+    (tester) async {
+      screen(tester, 390, 840);
+      device.verified = true;
+      await tester.runAsync(() => session.start(reason: 'test'));
+      final repo = session.repository!;
+      repo.add(fixtureAccount('Example', name: 'mira'));
+      final old = fixtureAccount('Deleted');
+      repo.delete(repo.add(old), old);
+      await tester.pumpWidget(Application(session));
+      await tester.pumpAndSettle();
+      await tapText(tester, 'Example');
+      await tester.tap(find.bySemanticsLabel('Edit account'));
+      await tester.pumpAndSettle();
+      await tester.enterText(field('Username'), 'unsaved');
+      session.lifecycle(.inactive);
+      await tester.pump();
+      expect(
+        find.bySemanticsLabel(RegExp('Example|mira|unsaved')),
+        findsNothing,
+      );
+      expect(session.repository, same(repo));
+      session.lifecycle(.resumed);
+      await tester.pumpAndSettle();
+      expect(find.text('unsaved'), findsOneWidget);
+      session.lifecycle(.hidden);
+      await tester.pump(const Duration(minutes: 1));
+      expect(session.status, VaultStatus.locked);
+      expect(repo.items, isEmpty);
+      expect(repo.undoLabel, isNull);
+      expect(() => repo.store.accounts, throwsA(anything));
+      session.lifecycle(.resumed);
+      await tester.pumpAndSettle();
+      expect(find.text('Vault locked'), findsOneWidget);
+      expect(find.byType(AccountEditor, skipOffstage: false), findsNothing);
+      await tester.runAsync(() => session.start(reason: 'test'));
+      await tester.pumpAndSettle();
+      expect(find.text('mira'), findsOneWidget);
+      expect(find.text('unsaved'), findsNothing);
+      expect(session.repository!.undoLabel, isNull);
+      await tester.pumpWidget(const SizedBox());
+    },
+  );
+}
