@@ -34,8 +34,15 @@ struct ReplicaCipher {
 
 struct CloudVault {
     let container = CKContainer(identifier: "iCloud.odroe.ootp.authenticator")
-    private let zone = CKRecordZone(zoneName: "CredentialsV1")
+    private let zone: CKRecordZone
+    private let keyService: String
     private var db: CKDatabase { container.privateCloudDatabase }
+
+    init(zone: CKRecordZone = CKRecordZone(zoneName: "CredentialsV1"),
+         keyService: String = "odroe.ootp.authenticator.replica") {
+        self.zone = zone
+        self.keyService = keyService
+    }
 
     func owner() async throws -> String {
         let id = try await container.userRecordID()
@@ -49,7 +56,7 @@ struct CloudVault {
     }
 
     private func key(owner: String, replica: String, create: Bool) throws -> SymmetricKey {
-        var query = try SharedVault.keychainQuery(service: "odroe.ootp.authenticator.replica")
+        var query = try SharedVault.keychainQuery(service: keyService)
         query[kSecAttrSynchronizable as String] = true
         query[kSecAttrAccount as String] = owner + "/" + replica
         if create {

@@ -25,9 +25,16 @@ Open **Signing & Capabilities** for both targets in each workspace. Confirm the 
 flutter pub get
 flutter build ipa --release --export-method development
 flutter build macos --release
+xcrun xcodebuild -workspace macos/Runner.xcworkspace -scheme Runner \
+  -configuration Release -destination "generic/platform=macOS" \
+  -derivedDataPath "$PWD/build/macos" \
+  -archivePath "$PWD/build/macos/archive/Open Authenticator.xcarchive" archive
+xcrun xcodebuild -exportArchive \
+  -archivePath "$PWD/build/macos/archive/Open Authenticator.xcarchive" \
+  -exportPath "$PWD/build/macos/export" -exportOptionsPlist apple/ExportDevelopment.plist
 ```
 
-These commands create local development builds. They do not publish anything. An Apple Development signature only targets registered devices. For a one-off Connected build with a separately configured team, omit the local override and use the explicit setting below.
+These commands create local development builds. The Mac export explicitly selects the Development container. Nothing is published. An Apple Development signature only targets registered devices. For a one-off Connected build with a separately configured team, omit the local override and use the explicit setting below.
 
 ```sh
 flutter pub get
@@ -69,6 +76,18 @@ flutter test test/storage
 ```
 
 The protocol check opens a synthetic Dart database using the actual extension SQLCipher framework. It checks a wrong key, host matching, an RFC 6238 vector, the registration public key and signature verification for two relying-party IDs. It also runs the app's CryptoKit code with ephemeral keys, checking manifest proofs, tampering and the binding of records and deletions to their owner, replica and ID. Storage tests use simulated replicas. These checks cannot validate Apple provisioning or the CloudKit service.
+
+### Optional live Development check
+
+Only run [the live check](../tool/verify_cloud.sh) with permission to use the Mac’s signed-in iCloud account and its iCloud Keychain. It requires the Mac export above and checks the signed environment before opening CloudKit.
+
+```sh
+bash tool/verify_cloud.sh --test
+# To retry cleanup after an interruption, use the UUID printed after Check-
+bash tool/verify_cloud.sh --cleanup <UUID>
+```
+
+The check uses a fresh private `Check-<UUID>` zone and a test-only Keychain service. Two clients on one Mac exchange synthetic values, inspect the encrypted record, retry a write, conflict and delete. The program checks removal of both test resources, including on an exchange failure. It never opens the local vault, changes the app’s sync preference or enumerates zones. Development record types may outlive a test zone. Keep the test ID until cleanup is confirmed.
 
 **Before a signed release**, use two test devices and disposable credentials. Check first enrollment and missing iCloud Keychain, two-way offline edits, delete versus edit, relaunch during transfer, Apple Account switching, sign-out, timeouts and recovery after connectivity returns. Verify the password and code picker on matching and unrelated sites. Register and use a passkey against a test relying party, cancel authentication, and remove the key. Review Apple privacy disclosures and obtain an independent security review before recommending the build for sole-copy credentials.
 
