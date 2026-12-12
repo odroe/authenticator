@@ -1,3 +1,4 @@
+import CloudKit
 import CryptoKit
 import Foundation
 
@@ -28,6 +29,23 @@ struct ProtocolChecks {
             precondition((try? foreign.open(first, id: "item")) == nil)
         }
         print("Verified replica proofs, record binding, randomized encryption and authenticated tombstones.")
+
+        // CKRecord is local. No CKContainer, authentication or network access.
+        let item = PasskeyArchive(domain: "example.invalid", username: "mira", userHandle: Data([3]))
+        let zone = CKRecordZone(zoneName: "Ephemeral").zoneID
+        let record = try cipher.record(for: item, in: zone)
+        let retry = try cipher.record(for: item, in: zone)
+        precondition(record.recordID == retry.recordID && record.allKeys() == ["sealed"])
+        precondition(record["sealed"] as? Data != retry["sealed"] as? Data)
+        let recovered = try cipher.passkey(in: record)
+        precondition(recovered.descriptor == item.descriptor)
+        precondition(recovered.key.rawRepresentation == item.key.rawRepresentation)
+        let moved = CKRecord(recordType: "VaultItem", recordID: .init(recordName: "other", zoneID: zone))
+        moved["sealed"] = record["sealed"]
+        precondition((try? cipher.passkey(in: moved)) == nil)
+        let foreign = ReplicaCipher(owner: "other", replica: "one", key: key)
+        precondition((try? foreign.passkey(in: record)) == nil)
+        print("Verified passkey record privacy, idempotent identifiers, readback and owner binding.")
     }
 
     static func verifyPasskeyFile(domain: String) throws -> PasskeyArchive {

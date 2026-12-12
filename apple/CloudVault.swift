@@ -34,9 +34,9 @@ struct ReplicaCipher {
 
 struct CloudVault {
     let container = CKContainer(identifier: "iCloud.odroe.ootp.authenticator")
-    private let zone: CKRecordZone
+    let zone: CKRecordZone
     private let keyService: String
-    private var db: CKDatabase { container.privateCloudDatabase }
+    var db: CKDatabase { container.privateCloudDatabase }
 
     init(zone: CKRecordZone = CKRecordZone(zoneName: "CredentialsV1"),
          keyService: String = "odroe.ootp.authenticator.replica") {
@@ -49,7 +49,7 @@ struct CloudVault {
         return Data(SHA256.hash(data: Data(id.recordName.utf8))).base64EncodedString()
     }
 
-    private func verifyOwner(_ expected: String) async throws {
+    func verifyOwner(_ expected: String) async throws {
         try Task.checkCancellation()
         guard try await owner() == expected else { throw VaultFailure.accountChanged }
         try Task.checkCancellation()
@@ -73,21 +73,28 @@ struct CloudVault {
         return SymmetricKey(data: data)
     }
 
-    /// A single create-only record elects the replica key. Simultaneous
-    /// enrollments cannot silently start two independent histories.
     func enroll() async throws -> [String: String] {
+        let cipher = try await open(create: true)
+        return ["owner": cipher.owner, "replica": cipher.replica]
+    }
+
+    /// A single create-only record elects the replica key. Browsing a second
+    /// device's backups must never create a zone or a new encryption key.
+    func open(create: Bool) async throws -> ReplicaCipher {
         let owner = try await owner()
-        do {
-            _ = try await db.recordZone(for: zone.zoneID)
-        } catch let error as CKError where [.zoneNotFound, .unknownItem].contains(error.code) {
-            try await verifyOwner(owner)
-            _ = try await db.save(zone)
+        if create {
+            do {
+                _ = try await db.recordZone(for: zone.zoneID)
+            } catch let error as CKError where [.zoneNotFound, .unknownItem].contains(error.code) {
+                try await verifyOwner(owner)
+                _ = try await db.save(zone)
+            }
         }
         let id = CKRecord.ID(recordName: "Manifest", zoneID: zone.zoneID)
         let manifest: CKRecord
         do {
             manifest = try await db.record(for: id)
-        } catch let error as CKError where error.code == .unknownItem {
+        } catch let error as CKError where create && error.code == .unknownItem {
             try await verifyOwner(owner)
             let replica = UUID().uuidString
             let key = try key(owner: owner, replica: replica, create: true)
@@ -99,8 +106,7 @@ struct CloudVault {
         }
         try await verifyOwner(owner)
         guard let replica = manifest["replica"] as? String else { throw VaultFailure.damaged }
-        _ = try verifiedCipher(manifest, owner: owner, replica: replica)
-        return ["owner": owner, "replica": replica]
+        return try verifiedCipher(manifest, owner: owner, replica: replica)
     }
 
     private func verifiedCipher(_ record: CKRecord, owner: String, replica: String) throws -> ReplicaCipher {
@@ -111,7 +117,7 @@ struct CloudVault {
         return cipher
     }
 
-    private func delta(since cursor: String?) async throws -> (records: [String: CKRecord], cursor: String) {
+    func delta(since cursor: String?, allowRemovals: Bool = false) async throws -> (records: [String: CKRecord], cursor: String) {
         var records: [String: CKRecord] = [:]
         var token: CKServerChangeToken?
         if let cursor, let data = Data(base64Encoded: cursor) {
@@ -121,7 +127,10 @@ struct CloudVault {
             try Task.checkCancellation()
             do {
                 let batch = try await db.recordZoneChanges(inZoneWith: zone.zoneID, since: token)
-                guard batch.deletions.isEmpty else { throw VaultFailure.damaged }
+                for removed in batch.deletions {
+                    guard allowRemovals, removed.recordID.recordName != "Manifest" else { throw VaultFailure.damaged }
+                    records.removeValue(forKey: removed.recordID.recordName)
+                }
                 for (id, result) in batch.modificationResultsByID where id.recordName != "Manifest" {
                     records[id.recordName] = try result.get().record
                 }
@@ -132,7 +141,7 @@ struct CloudVault {
                 }
                 token = batch.changeToken
             } catch let error as CKError where error.code == .changeTokenExpired && cursor != nil {
-                return try await delta(since: nil)
+                return try await delta(since: nil, allowRemovals: allowRemovals)
             }
         }
     }
