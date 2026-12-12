@@ -64,7 +64,15 @@ class Device._(
         ? Directory('${(await getApplicationSupportDirectory()).path}/Vault')
         : Directory(settings['path'] as String);
     return Device._(
-      VaultFiles(directory, LegacySource(documents)),
+      VaultFiles(
+        directory,
+        LegacySource(
+          documents,
+          temporary: Platform.isIOS || Platform.isAndroid
+              ? Directory.systemTemp
+              : null,
+        ),
+      ),
       FlutterSecureStorage(
         aOptions: const AndroidOptions(
           resetOnError: false,

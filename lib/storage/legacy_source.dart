@@ -8,7 +8,7 @@ import 'legacy_hive_reader.dart';
 
 /// Read the previous release without initializing a new plaintext database.
 /// The "imported" marker means its old two-phase Hive verification was interrupted.
-class LegacySource(final Directory directory) {
+class LegacySource(final Directory directory, {final Directory? temporary}) {
   File file(String name) => File('${directory.path}/$name');
 
   Future<Map<String, Account>> read() async {
@@ -90,13 +90,51 @@ class LegacySource(final Directory directory) {
     'accounts.lock',
   ];
 
-  List<String> get artifacts =>
-      names.where((name) => file(name).existsSync()).toList();
+  // Only iOS and Android shipped the old temporary Hive copier. Restrict
+  // discovery to the app's private temporary directory and exact old names.
+  static final _copyName = RegExp(r'^auth-hive-read-[A-Za-z0-9]{6}$');
+
+  Map<String, File> _discover() {
+    final files = {
+      for (final name in names)
+        if (file(name).existsSync()) name: file(name),
+    };
+    final temp = temporary;
+    if (temp != null && temp.existsSync()) {
+      for (final child
+          in temp.listSync(followLinks: false).whereType<Directory>()) {
+        final id = child.path.split(Platform.pathSeparator).last;
+        if (!_copyName.hasMatch(id)) continue;
+        for (final name in [
+          'accounts.hive',
+          'accounts.hivec',
+          'accounts.lock',
+        ]) {
+          final copy = File('${child.path}/$name');
+          if (copy.existsSync()) files['$id/$name'] = copy;
+        }
+      }
+    }
+    return files;
+  }
+
+  List<String> get artifacts {
+    final found = _discover().keys;
+    if (found.isNotEmpty && !found.any(names.contains)) {
+      throw StateError('Only temporary migration files remain.');
+    }
+    return found.toList();
+  }
 
   Future<void> clean(List<String> originals) async {
-    for (final name in originals.where(names.contains)) {
-      final source = file(name);
-      if (await source.exists()) await source.delete();
+    final files = _discover();
+    for (final name in originals) {
+      final source = files[name];
+      if (source == null) continue;
+      await source.delete();
+      if (name.contains('/') && await source.parent.list().isEmpty) {
+        await source.parent.delete();
+      }
     }
   }
 }

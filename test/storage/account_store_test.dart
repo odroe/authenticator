@@ -6,6 +6,8 @@ import 'package:authenticator/entities/account_code.dart';
 import 'package:authenticator/repository.dart';
 import 'package:authenticator/storage/account_store.dart';
 import 'package:authenticator/storage/legacy_adapters.dart';
+import 'package:authenticator/storage/legacy_source.dart';
+import 'package:authenticator/storage/vault_files.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hive/hive.dart';
 import 'package:sqlite3/sqlite3.dart';
@@ -161,6 +163,28 @@ void main() {
     await seedHive({42: fixtureAccount('Acme')});
     await expectLater(unlock(), throwsStateError);
     expect(source('hive').existsSync(), isTrue);
+  });
+
+  test('an orphaned migration copy blocks creation, then only known files are cleaned after verification', () async {
+    final temp = await Directory('${dir.path}/temporary').create();
+    final copy = await Directory('${temp.path}/auth-hive-read-aBcDeF').create();
+    final retained = await File('${copy.path}/other')
+        .writeAsString('unrelated');
+    final pending = await File('${copy.path}/accounts.hive')
+        .writeAsString('staging');
+    final files = VaultFiles(
+      filesFor(dir).directory,
+      LegacySource(dir, temporary: temp),
+    );
+    await expectLater(files.open(testKey), throwsStateError);
+    expect(files.exists, isFalse);
+    expect(await pending.exists(), isTrue);
+    await seedHive({'a': fixtureAccount('Example')});
+    final store = await files.open(testKey);
+    open.add(store);
+    expect(store.get('a'), fixtureAccount('Example'));
+    expect(await pending.exists(), isFalse);
+    expect(await retained.readAsString(), 'unrelated');
   });
 
   test('malformed credentials survive migration for per-item repair', () async {

@@ -1,76 +1,48 @@
 import 'dart:io';
 import 'dart:isolate';
+import 'dart:typed_data';
 
+import 'package:flutter/foundation.dart' show listEquals;
 import 'package:hive/hive.dart';
 
 import '../entities/account.dart';
 import 'legacy_adapters.dart';
 
-/// Reads only disposable copies. Never opens the original box through Hive,
-/// whose startup recovery/compaction housekeeping can otherwise alter it.
+/// Use Hive's in-memory backend, including its frame checksum validation.
+/// Follow Hive's compaction priority without letting it rename or repair files.
 Future<Map<String, Account>> readLegacyAccounts(String directory) async {
-  final originals = <File>[];
-  for (final extension in ['hive', 'hivec']) {
-    final file = File('$directory/accounts.$extension');
-    if (await file.exists()) originals.add(file);
-  }
-  if (originals.isEmpty) {
+  final primary = File('$directory/accounts.hive');
+  final source = await primary.exists()
+      ? primary
+      : File('$directory/accounts.hivec');
+  if (!await source.exists()) {
     if (await File('$directory/accounts.lock').exists()) {
-      throw StateError(
-        'Legacy storage is incomplete; migration was not started.',
-      );
+      throw StateError('Legacy storage is incomplete.');
     }
     return {};
   }
-
-  // Keep decode copies out of Documents backups. If the process is killed,
-  // a temporary copy can remain until the operating system cleans it up.
-  final staging = await Directory.systemTemp.createTemp('auth-hive-read-');
-  try {
-    for (final file in originals) {
-      final bytes = await file.readAsBytes();
-      final extension = file.path.endsWith('.hivec') ? 'hivec' : 'hive';
-      await File('${staging.path}/accounts.$extension')
-          .writeAsBytes(bytes, flush: true);
-      final afterCopy = await file.readAsBytes();
-      if (!_sameBytes(bytes, afterCopy)) {
-        throw StateError(
-          'Legacy storage changed while being copied. Retry safely.',
-        );
-      }
-    }
-    return await Isolate.run(() => _readCopy(staging.path));
-  } finally {
-    // Only our disposable copy is removed. Original .hive/.hivec remain intact.
-    await staging.delete(recursive: true);
+  final bytes = await source.readAsBytes();
+  final accounts = await Isolate.run(() => _decode(bytes));
+  if (!listEquals(bytes, await source.readAsBytes())) {
+    throw StateError('Legacy storage changed while being read.');
   }
+  return accounts;
 }
 
-bool _sameBytes(List<int> first, List<int> second) {
-  if (first.length != second.length) return false;
-  for (var i = 0; i < first.length; i++) {
-    if (first[i] != second[i]) return false;
-  }
-  return true;
-}
-
-Future<Map<String, Account>> _readCopy(String directory) async {
-  Hive.init(directory);
+Future<Map<String, Account>> _decode(Uint8List bytes) async {
   Hive.registerAdapter(AccountTypeAdapter());
   Hive.registerAdapter(AccountAdapter());
   try {
-    final box = await Hive.openBox<Account>('accounts', crashRecovery: false);
+    final box = await Hive.openBox<Account>(
+      'accounts',
+      bytes: bytes,
+      crashRecovery: false,
+    );
     final result = <String, Account>{};
     for (final key in box.keys) {
-      if (key is! String) {
-        throw StateError(
-          'Unexpected legacy key type; no records were migrated.',
-        );
-      }
+      if (key is! String) throw StateError('Unexpected legacy key type.');
       final value = box.get(key);
-      if (value == null) {
-        throw StateError('Unreadable legacy record; no records were migrated.');
-      }
+      if (value == null) throw StateError('Unreadable legacy record.');
       result[key] = value;
     }
     return result;
