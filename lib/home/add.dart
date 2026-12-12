@@ -1,11 +1,10 @@
-import 'dart:io';
-
 import 'package:cupertino_ui/cupertino_ui.dart';
 
 import '../entities/account.dart';
 import '../entities/parse_account.dart';
 import '../import/google_migration.dart';
 import '../repository.dart';
+import '../session.dart';
 import '../ui/design.dart';
 import 'account_editor.dart';
 import 'google_import.screen.dart';
@@ -134,15 +133,16 @@ class _AddPageState() extends State<AddPage> {
                   ),
                   action: login,
                 ),
-                OptionRow(
-                  CupertinoIcons.person_crop_circle_badge_checkmark,
-                  context.t('Passkeys', '通行密钥'),
-                  subtitle: context.t(
-                    'Register from an app or website',
-                    '从应用或网站注册',
+                if (SessionScope.maybeOf(context)?.supportsPasskeys == true)
+                  OptionRow(
+                    CupertinoIcons.person_crop_circle_badge_checkmark,
+                    context.t('Passkeys', '通行密钥'),
+                    subtitle: context.t(
+                      'Register from an app or website',
+                      '从应用或网站注册',
+                    ),
+                    action: () => context.showPage<void>(const PasskeysPage()),
                   ),
-                  action: () => context.showPage<void>(const PasskeysPage()),
-                ),
               ],
             ),
           ),
@@ -173,12 +173,11 @@ class _AddPageState() extends State<AddPage> {
                     : null,
                 action: busy ? null : () => start(.camera),
               ),
-              if (!Platform.isAndroid)
-                OptionRow(
-                  CupertinoIcons.photo,
-                  context.t('Choose QR image', '选择二维码图片'),
-                  action: busy ? null : () => start(.image),
-                ),
+              OptionRow(
+                CupertinoIcons.photo,
+                context.t('Choose QR image', '选择二维码图片'),
+                action: busy ? null : () => start(.image),
+              ),
               OptionRow(
                 CupertinoIcons.keyboard,
                 context.t('Enter manually', '手动输入'),

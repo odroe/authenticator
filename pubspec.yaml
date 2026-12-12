@@ -47,3 +47,5 @@ hooks:
 
 flutter:
   uses-material-design: false
+  assets:
+    - assets/licenses/
