@@ -77,6 +77,8 @@ void main() {
       'Security',
       'apple/SharedVault.swift',
       'apple/CloudVault.swift',
+      'apple/Passkeys.swift',
+      'apple/PasskeyArchive.swift',
       'apple/Provider/Login.swift',
       'apple/Provider/ProviderVault.swift',
       'apple/Provider/WebAuthn.swift',

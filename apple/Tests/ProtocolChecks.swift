@@ -30,11 +30,29 @@ struct ProtocolChecks {
         print("Verified replica proofs, record binding, randomized encryption and authenticated tombstones.")
     }
 
+    static func verifyPasskeyFile(domain: String) throws -> PasskeyArchive {
+        let original = PasskeyArchive(domain: domain, username: "mira", userHandle: Data([0, 4, 255]))
+        let phrase = "A sample passphrase · café"
+        var file = try original.file(password: phrase)
+        precondition(file.range(of: Data(domain.utf8)) == nil)
+        precondition(file.range(of: original.key.rawRepresentation) == nil)
+        let restored = try PasskeyArchive(file: file, password: phrase.decomposedStringWithCanonicalMapping)
+        precondition(restored.descriptor == original.descriptor)
+        precondition(original.key.publicKey.x963Representation == restored.key.publicKey.x963Representation)
+        precondition((try? PasskeyArchive(file: file, password: "wrong")) == nil)
+        file[file.count - 1] ^= 1
+        precondition((try? PasskeyArchive(file: file, password: phrase)) == nil)
+        print("Verified encrypted passkey recovery, Unicode passwords, tamper and wrong-password rejection.")
+        return restored
+    }
+
     static func main() throws {
         try verifyCloudRecords()
         let domain = "example.invalid"
-        let key = P256.Signing.PrivateKey()
+        let restored = try verifyPasskeyFile(domain: domain)
+        let key = restored.key
         let registration = WebAuthn.registration(domain: domain, key: key.publicKey)
+        precondition(registration.id == restored.descriptor.credentialID)
         let auth = Data(registration.object.suffix(164))
         precondition(auth.prefix(32) == Data(SHA256.hash(data: Data(domain.utf8))))
         precondition(auth[32] == 0x45 && auth[53] == 0 && auth[54] == 32)

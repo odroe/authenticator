@@ -4,11 +4,15 @@ import Foundation
 import LocalAuthentication
 import Security
 
-struct Passkey: Codable {
+struct Passkey: Codable, Equatable {
+    enum Backup: String, Codable { case file, iCloud }
+
     let domain: String
     let username: String
     let userHandle: Data
     let credentialID: Data
+    // Missing on device-only credentials from older development builds.
+    var backup: Backup?
 
     var id: String { credentialID.base64EncodedString() }
 
@@ -66,6 +70,10 @@ struct Passkey: Codable {
         var result: CFTypeRef?
         guard SecItemCopyMatching(request as CFDictionary, &result) == errSecSuccess,
               let data = result as? Data else { throw VaultFailure.unavailable }
+        return try validatedKey(data)
+    }
+
+    func validatedKey(_ data: Data) throws -> P256.Signing.PrivateKey {
         let key = try P256.Signing.PrivateKey(rawRepresentation: data)
         guard Data(SHA256.hash(data: key.publicKey.x963Representation)) == credentialID else {
             throw VaultFailure.damaged
