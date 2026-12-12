@@ -20,7 +20,13 @@ The [store](../lib/storage/account_store.dart) passes a random 32-byte raw key t
 
 ## Recovering a passkey
 
-Save each `.oapasskey` file somewhere accessible after losing the device. Keep its unique password separately. File recovery restores one passkey. It does not include a login password, codes or other vault contents. Verify sign-in from a second device before relying on the file. A document saved only on a lost device cannot help. The app cannot reset a forgotten file password or detect deletion of a copy held elsewhere.
+Each passkey needs a recovery copy before registration can finish. The local signing key stays in the user-presence-protected Keychain. Choose a recovery method independently of login sync.
+
+**iCloud.** If available at registration, confirm the iCloud action to upload one encrypted credential to the private `PasskeysV1` zone. You can also request this from a file-backed key’s details after verifying your identity. A dedicated key travels via iCloud Keychain. Registration requires a successful CloudKit readback and decryption on the originating device. This cannot verify delivery of the separate key to another device. Enable iCloud Keychain there and test recovery before switching devices. Losing the key makes these copies unreadable.
+
+Choose **Restore passkey → iCloud → View iCloud backups** to review or recover individual items with device authentication. Review the site before signing in. To discard a cloud copy, remove its local key first, then select the copy in that list and confirm removal. Other devices keep their keys. An interrupted registration can leave a backup even if the site did not accept the key. Check the website before cleanup.
+
+**Encrypted file.** Save each `.oapasskey` file somewhere accessible after losing the device. Keep its unique password separately. File recovery restores one passkey. It does not include a login password, codes or other vault contents. Verify sign-in from a second device before relying on the file. A document saved only on a lost device cannot help. The app cannot reset a forgotten file password or detect deletion of a copy held elsewhere.
 
 [OAPK v1](../apple/PasskeyArchive.swift) uses a random 16-byte salt, PBKDF2-HMAC-SHA256 with [600,000 iterations](https://cheatsheetseries.owasp.org/cheatsheets/Password_Storage_Cheat_Sheet.html#pbkdf2) and the NFC-normalized UTF-8 password. AES-256-GCM authenticates the header and salt with the ciphertext. The default file name includes a short public credential ID prefix. A copied file permits offline password guesses. Prefer a long, randomly generated password. Keep another sign-in method while registering or restoring a passkey.
 

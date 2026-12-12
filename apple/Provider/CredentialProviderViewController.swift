@@ -229,7 +229,7 @@ final class CredentialProviderViewController: ASCredentialProviderViewController
             return .register(archive) { [weak self] passkey in
                 guard let self else { throw VaultFailure.cancelled }
                 let object = try WebAuthn.registration(passkey, key: archive.key.publicKey)
-                try passkey.store(archive.key)
+                try await passkey.store(archive.key)
                 let credential = ASPasskeyRegistrationCredential(
                     relyingParty: domain, clientDataHash: request.clientDataHash,
                     credentialID: passkey.credentialID, attestationObject: object)

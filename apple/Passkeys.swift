@@ -52,7 +52,7 @@ struct Passkey: Codable, Equatable {
         try all().filter { $0.domain == domain && $0.backup != nil }
     }
 
-    func store(_ privateKey: P256.Signing.PrivateKey) throws {
+    func store(_ privateKey: P256.Signing.PrivateKey) async throws {
         guard backup != nil else { throw VaultFailure.unsupported }
         var request = try Self.query()
         request[kSecAttrAccount as String] = id
@@ -63,10 +63,7 @@ struct Passkey: Codable, Equatable {
         ) else { throw VaultFailure.unavailable }
         request[kSecAttrAccessControl as String] = access
         switch SecItemAdd(request as CFDictionary, nil) {
-        case errSecSuccess:
-            if #available(iOS 17.0, macOS 14.0, *) {
-                ASCredentialIdentityStore.shared.saveCredentialIdentities([identity]) { _, _ in }
-            }
+        case errSecSuccess: await publish(removed: false)
         case errSecDuplicateItem: throw VaultFailure.duplicate
         default: throw VaultFailure.unavailable
         }
@@ -91,14 +88,29 @@ struct Passkey: Codable, Equatable {
         return key
     }
 
-    func remove() throws {
+    func remove() async throws {
         var request = try Self.query()
         request[kSecAttrAccount as String] = id
         guard SecItemDelete(request as CFDictionary) == errSecSuccess else {
             throw VaultFailure.unavailable
         }
-        if #available(iOS 17.0, macOS 14.0, *) {
-            ASCredentialIdentityStore.shared.removeCredentialIdentities([identity]) { _, _ in }
+        await publish(removed: true)
+    }
+
+    // The system suggestion index is optional. Wait for it before finishing
+    // the extension so it can complete its work while the process is alive.
+    private func publish(removed: Bool) async {
+        guard #available(iOS 17.0, macOS 14.0, *) else { return }
+        let store = ASCredentialIdentityStore.shared
+        let state = await store.state()
+        guard state.isEnabled else { return }
+        if !state.supportsIncrementalUpdates {
+            guard let all = try? Self.all() else { return }
+            try? await store.replaceCredentialIdentities(all.filter { $0.backup != nil }.map(\.identity))
+        } else if removed {
+            try? await store.removeCredentialIdentities([identity])
+        } else {
+            try? await store.saveCredentialIdentities([identity])
         }
     }
 }

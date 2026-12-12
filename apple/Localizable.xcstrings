@@ -12,6 +12,17 @@
         }
       }
     },
+    "All backups": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "所有副本"
+          }
+        }
+      }
+    },
     "Can you access this file from another device? Keep its password separately. You need both to recover this passkey.": {
       "extractionState": "manual",
       "localizations": {
@@ -41,6 +52,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "无法打开凭据。请检查设备锁屏设置，然后先打开应用。"
+          }
+        }
+      }
+    },
+    "Check iCloud Keychain on a trusted device.": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "请在受信任的设备上检查 iCloud 钥匙串。"
           }
         }
       }
@@ -144,6 +166,17 @@
         }
       }
     },
+    "Could not use this backup. Check the file or iCloud account.": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "无法使用此副本，请核对文件或 iCloud 账户。"
+          }
+        }
+      }
+    },
     "Could not use this credential. Check the account and try again.": {
       "extractionState": "manual",
       "localizations": {
@@ -155,6 +188,17 @@
         }
       }
     },
+    "Delete iCloud copy": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "删除 iCloud 副本"
+          }
+        }
+      }
+    },
     "Delete passkey": {
       "extractionState": "manual",
       "localizations": {
@@ -162,6 +206,39 @@
           "stringUnit": {
             "state": "translated",
             "value": "删除通行密钥"
+          }
+        }
+      }
+    },
+    "Delete this iCloud copy?": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "删除此 iCloud 副本？"
+          }
+        }
+      }
+    },
+    "Enable iCloud Keychain on your trusted devices first. Keep another sign-in method.": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "请先在受信任设备上启用 iCloud 钥匙串，并保留其他登录方式。"
+          }
+        }
+      }
+    },
+    "Encrypted file": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "加密文件"
           }
         }
       }
@@ -199,6 +276,17 @@
         }
       }
     },
+    "No passkey backups in this iCloud account.": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "这个 iCloud 账户还没有通行密钥副本。"
+          }
+        }
+      }
+    },
     "No username": {
       "extractionState": "manual",
       "localizations": {
@@ -206,6 +294,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "未提供用户名"
+          }
+        }
+      }
+    },
+    "On this device": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已在此设备上"
           }
         }
       }
@@ -243,17 +342,6 @@
         }
       }
     },
-    "Passkey not restored. Verify your identity and try again.": {
-      "extractionState": "manual",
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "未恢复通行密钥。请重新验证身份再试。"
-          }
-        }
-      }
-    },
     "Password": {
       "extractionState": "manual",
       "localizations": {
@@ -272,6 +360,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "两次输入的密码不一致。"
+          }
+        }
+      }
+    },
+    "Recovery from this copy will no longer be possible. Other devices and the website registration remain. Revoke access on the website if needed.": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "删除后无法再通过此副本恢复。其他设备上的密钥和网站注册记录仍会保留。如需撤销访问，请在网站操作。"
+          }
+        }
+      }
+    },
+    "Recovery method": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "恢复方式"
           }
         }
       }
@@ -320,6 +430,17 @@
         }
       }
     },
+    "Save an encrypted copy of this passkey in your private iCloud. Its separate key uses iCloud Keychain. This does not turn on vault sync.": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "将这把通行密钥的加密副本存入你的私人 iCloud，独立的解密密钥由 iCloud 钥匙串保管。不会开启密码库同步。"
+          }
+        }
+      }
+    },
     "Save encrypted file": {
       "extractionState": "manual",
       "localizations": {
@@ -327,6 +448,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "保存加密文件"
+          }
+        }
+      }
+    },
+    "Save iCloud copy": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "保存 iCloud 副本"
+          }
+        }
+      }
+    },
+    "Save in iCloud and create": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "保存到 iCloud 并创建"
           }
         }
       }
@@ -408,6 +551,17 @@
         }
       }
     },
+    "Unable to access iCloud. Check your Apple Account and network.": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "无法访问 iCloud，请检查 Apple 账户和网络。"
+          }
+        }
+      }
+    },
     "Unlock credentials in Open Authenticator": {
       "extractionState": "manual",
       "localizations": {
@@ -426,6 +580,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "更新密码"
+          }
+        }
+      }
+    },
+    "Use the same Apple Account and iCloud Keychain to view encrypted passkey backups. Your vault sync setting stays unchanged.": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "使用相同的 Apple 账户和 iCloud 钥匙串查看通行密钥的加密副本。密码库同步设置保持不变。"
           }
         }
       }
@@ -452,6 +617,17 @@
         }
       }
     },
+    "Verify your identity and try again.": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "请重新验证身份后再试。"
+          }
+        }
+      }
+    },
     "Verifying your identity…": {
       "extractionState": "manual",
       "localizations": {
@@ -463,6 +639,17 @@
         }
       }
     },
+    "View iCloud backups": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "查看 iCloud 副本"
+          }
+        }
+      }
+    },
     "Yes, create passkey": {
       "extractionState": "manual",
       "localizations": {
@@ -470,6 +657,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "确认可访问，创建通行密钥"
+          }
+        }
+      }
+    },
+    "iCloud": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "iCloud"
+          }
+        }
+      }
+    },
+    "iCloud backup could not be confirmed. Check your connection and iCloud Keychain or use an encrypted file.": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "未能确认 iCloud 备份。请检查网络和 iCloud 钥匙串，或改用加密文件。"
           }
         }
       }

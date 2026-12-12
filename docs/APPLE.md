@@ -9,17 +9,17 @@ Use Xcode with the iOS or macOS `Runner.xcworkspace` and the matching CocoaPods 
 | Target | Identifier | Required capabilities for Connected |
 | --- | --- | --- |
 | Runner | `odroe.ootp.authenticator` | AutoFill Credential Provider, App Groups, Keychain Sharing and iCloud with CloudKit |
-| CredentialProvider | `odroe.ootp.authenticator.CredentialProvider` | AutoFill Credential Provider, App Groups and Keychain Sharing |
+| CredentialProvider | `odroe.ootp.authenticator.CredentialProvider` | AutoFill Credential Provider, App Groups, Keychain Sharing and, for direct iCloud registration, CloudKit |
 
 1. Use the same Apple development team and App Identifier Prefix for both targets. Register [App Group](https://developer.apple.com/documentation/xcode/configuring-app-groups) `group.odroe.ootp.authenticator` and [Keychain access group](https://developer.apple.com/documentation/security/sharing-access-to-keychain-items-among-a-collection-of-apps) `$(AppIdentifierPrefix)odroe.ootp.authenticator` on both. Keep the prefix expansion in Info.plist consistent with the signed entitlements.
-2. Associate [CloudKit](https://developer.apple.com/documentation/cloudkit/enabling-cloudkit-in-your-app) container `iCloud.odroe.ootp.authenticator` with Runner. In the private database the code creates custom zone `CredentialsV1`. `VaultManifest` has `replica` (String) and `proof` (Bytes). `VaultItem` has `sealed` (Bytes). Validate the development schema before deploying it to production. No public database or query indexes are needed.
+2. Associate [CloudKit](https://developer.apple.com/documentation/cloudkit/enabling-cloudkit-in-your-app) container `iCloud.odroe.ootp.authenticator` with Runner and the iOS credential provider. The Mac provider can register using encrypted files alone. To also offer iCloud during Mac registration, add that same container and CloudKit entitlement to the provider and refresh its Mac profile. The provider checks its signed capabilities. Both containing apps can save and restore individual iCloud copies. In the private database the code creates custom zone `CredentialsV1`. `VaultManifest` has `replica` (String) and `proof` (Bytes). `VaultItem` has `sealed` (Bytes). Validate the development schema before deploying it to production. No public database or query indexes are needed.
 3. Use profiles containing those capabilities. Set `VAULT_SERVICES = Connected` for the Runner and CredentialProvider targets, or use the [shared build setting](../apple/Connected.xcconfig) from the command line. Do not commit signing material.
 
 ### Odroe development builds
 
 Maintainers signed in to Xcode with access to Odroe Inc. can opt this checkout into [the team's development configuration](../apple/Odroe.xcconfig). Create the ignored file `apple/Developer.xcconfig` containing just `#include "Odroe.xcconfig"`. Both workspaces read it for the app and extension, including builds launched from Xcode. An existing local configuration should be reviewed before changing it.
 
-Open **Signing & Capabilities** for both targets in each workspace. Confirm the team and App Group, then confirm the iCloud container on Runner. Xcode can create a profile with the capabilities enabled but empty group or container lists. Let it finish updating the profile after selecting the identifiers. Use registered devices for these builds.
+Open **Signing & Capabilities** for both targets in each workspace. Confirm the team and App Group, then confirm the iCloud container on each target that uses CloudKit. Xcode can create a profile with the capabilities enabled but empty group or container lists. Let it finish updating the profile after selecting the identifiers. Use registered devices for these builds.
 
 ```sh
 flutter pub get
@@ -56,7 +56,9 @@ Passkey creation starts with the relying party through [AuthenticationServices](
 
 The active private key is stored as a device-only Keychain item with a user-presence access constraint. This is a software key. The system identity store can receive a passkey's username, site, credential ID and user handle. Dart receives only its display metadata and opaque ID. If registration fails at the website after creating a key, check the service before deleting a local registration or retrying.
 
-[Registration](../apple/Provider/RegistrationView.swift) waits for the system file exporter to finish and the user to confirm access from another device. The document picker cannot prove that a remote copy exists. Cancellation never finishes registration. Apple permits file access on macOS only through the user-selected read/write entitlement on the Connected provider. [Recovery](../apple/PasskeyRecoveryView.swift) verifies the file and key, shows the site and user, and requires device authentication. Passwords and private keys for this operation remain in Swift.
+File-based [registration](../apple/Provider/RegistrationView.swift) waits for the system file exporter to finish and the user to confirm access from another device. The document picker cannot prove that a remote copy exists. Cancellation never finishes registration. Apple permits file access on macOS only through the user-selected read/write entitlement on the Connected provider. [Recovery](../apple/PasskeyRecoveryView.swift) verifies the file and key, shows the site and user, and requires device authentication. Passwords and private keys for this operation remain in Swift.
+
+For [iCloud passkey recovery](../apple/PasskeyCloud.swift), the private `PasskeysV1` zone reuses the manifest and item record types with a separate Keychain service and AES-GCM context. A keyed record ID binds the credential to an immutable record and makes retries idempotent. The app checks the cloud owner and validates the recovered public key after reading back the upload. The Apple Account, iCloud Keychain and an available CloudKit service are required. Selecting the file option never sends the key to CloudKit. Registration and recovery never enable login sync.
 
 ## Why CloudKit and a separate key
 

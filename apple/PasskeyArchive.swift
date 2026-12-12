@@ -1,6 +1,7 @@
 import CommonCrypto
 import CryptoKit
 import Foundation
+import LocalAuthentication
 
 /// A single WebAuthn credential, independent of the login database. Only the
 /// encrypted representation can be written to a document or shared storage.
@@ -13,6 +14,14 @@ struct PasskeyArchive {
         self.key = key
         descriptor = Passkey(domain: domain, username: username, userHandle: userHandle,
                              credentialID: Data(SHA256.hash(data: key.publicKey.x963Representation)))
+    }
+
+    init(local: Passkey, context: LAContext) throws {
+        key = try local.privateKey(context: context)
+        // The storage location belongs to each device, not the credential.
+        var descriptor = local
+        descriptor.backup = nil
+        self.descriptor = descriptor
     }
 
     private struct Payload: Codable {

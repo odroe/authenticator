@@ -18,7 +18,7 @@ struct Choice: Identifiable {
 enum PickerContent {
     case choices([Choice])
     case save(Choice, SaveSummary)
-    case register(PasskeyArchive, (Passkey) throws -> Void)
+    case register(PasskeyArchive, @MainActor (Passkey) async throws -> Void)
 
     var lifetime: UInt64 {
         if case .register = self { return 180 }
@@ -63,7 +63,7 @@ struct PickerView: View {
                         guard !completed, self.content != nil else { return }
                         var passkey = archive.descriptor
                         passkey.backup = method
-                        try finish(passkey)
+                        try await finish(passkey)
                         completed = true
                     }
                 }

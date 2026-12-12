@@ -46,7 +46,7 @@ class const PasskeyGuide({super.key, final bool compact = false})
               padding: const EdgeInsets.symmetric(horizontal: 8),
               onPressed: () => restore(context),
               child: Text(
-                context.t('Restore from file', '从文件恢复'),
+                context.t('Restore passkey', '恢复通行密钥'),
                 style: context.type(15, color: context.accent),
               ),
             ),
@@ -102,8 +102,8 @@ class const PasskeyGuide({super.key, final bool compact = false})
           if (available) ...[
             Text(
               context.t(
-                'Keep the encrypted file and its password separately. You need both to recover a passkey on another device.',
-                '请分开保管加密文件与文件密码。在其他设备恢复通行密钥时两者缺一不可。',
+                'Restore with the same Apple Account and iCloud Keychain, or with your encrypted file and its separate password.',
+                '恢复时，请使用相同的 Apple 账户和 iCloud 钥匙串，或选择加密文件并输入单独保管的文件密码。',
               ),
               style: context.type(14, color: context.ink),
             ),
@@ -127,7 +127,7 @@ class const PasskeyGuide({super.key, final bool compact = false})
             Center(
               child: CupertinoButton(
                 onPressed: () => restore(context),
-                child: Text(context.t('Restore from file', '从文件恢复')),
+                child: Text(context.t('Restore passkey', '恢复通行密钥')),
               ),
             ),
           ],
@@ -250,6 +250,7 @@ class const PasskeyDetails(
               ),
       ),
       if (identity != null) ...[
+        if (item.backup == .file) _CloudCopy(item, key: ValueKey(item.id)),
         Heading(context.t('Linked logins', '关联登录账号')),
         Panel(
           padding: 0,
@@ -296,6 +297,60 @@ class const PasskeyDetails(
     ];
     return inline ? DetailPane(children) : FormPage(title, children);
   }
+}
+
+class const _CloudCopy(final Passkey item, {super.key}) extends StatefulWidget {
+  @override
+  State<_CloudCopy> createState() => _CloudCopyState();
+}
+
+class _CloudCopyState() extends State<_CloudCopy> {
+  bool saving = false;
+  bool verified = false;
+
+  Future<void> save() async {
+    final item = widget.item;
+    final accepted = await context.confirm(
+      title: context.t('Save an encrypted iCloud copy?', '保存一份 iCloud 加密副本？'),
+      detail: context.t(
+        '${item.domain} · ${item.username}\nThis uploads one encrypted passkey. Enable iCloud Keychain on your trusted devices for the separate key. Your file and vault sync settings stay unchanged.',
+        '${item.domain} · ${item.username}\n仅上传这把通行密钥的加密副本。请先在受信任设备上开启 iCloud 钥匙串以共享独立的解密密钥。原文件和密码库同步设置保持不变。',
+      ),
+      action: context.t('Save to iCloud', '保存到 iCloud'),
+    );
+    if (!mounted || !accepted) return;
+    setState(() => saving = true);
+    try {
+      await vaultPlatform.invokeMethod<void>('backupPasskey', item.id);
+      if (mounted) verified = true;
+    } catch (_) {
+      if (mounted) {
+        await context.alert(
+          context.t('Could not verify the iCloud copy', '未能确认 iCloud 副本'),
+          context.t(
+            'Your local passkey is unchanged. Check your connection and iCloud Keychain before retrying.',
+            '本机通行密钥未改变。请检查网络和 iCloud 钥匙串后重试。',
+          ),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => saving = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => Panel(
+    padding: 0,
+    child: OptionRow(
+      verified ? CupertinoIcons.checkmark_circle : CupertinoIcons.cloud_upload,
+      verified
+          ? context.t('iCloud copy verified', '已验证 iCloud 副本')
+          : context.t('Save an iCloud copy', '保存 iCloud 副本'),
+      color: verified ? context.green : null,
+      action: saving || verified ? null : save,
+      trailing: saving ? const CupertinoActivityIndicator() : null,
+    ),
+  );
 }
 
 class const PasskeysPage({super.key}) extends StatelessWidget {

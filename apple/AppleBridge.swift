@@ -16,6 +16,7 @@ import PhotosUI
 final class AppleBridge: NSObject {
     private let channel: FlutterMethodChannel
     private var exchange: Task<Void, Never>?
+    private var backup: Task<Void, Never>?
     private var finishRecovery: ((Bool) -> Void)?
     #if os(iOS)
     private var pickerResult: CheckedContinuation<Data?, Error>?
@@ -43,6 +44,7 @@ final class AppleBridge: NSObject {
     }
 
     @objc private func accountChanged() {
+        closeRecovery()
         exchange?.cancel()
         channel.invokeMethod("accountChanged", arguments: nil)
     }
@@ -96,13 +98,23 @@ final class AppleBridge: NSObject {
                 case "restorePasskey" where SharedVault.connected:
                     guard #available(iOS 17, macOS 14, *) else { throw VaultFailure.unsupported }
                     try restore(result)
-                case "deletePasskey":
+                case "deletePasskey", "backupPasskey":
+                    let save = call.method == "backupPasskey"
+                    let reason = save ? String(localized: "Save iCloud copy") : String(localized: "Delete passkey")
+                    let context = LAContext()
                     guard let id = call.arguments as? String,
                           let item = try Passkey.all().first(where: { $0.id == id }),
-                          try await LAContext().evaluatePolicy(.deviceOwnerAuthentication,
-                              localizedReason: String(localized: "Delete passkey") + " · " + item.domain)
+                          try await context.evaluatePolicy(.deviceOwnerAuthentication,
+                              localizedReason: reason + " · " + item.domain)
                     else { throw VaultFailure.cancelled }
-                    try item.remove()
+                    try Task.checkCancellation()
+                    if save {
+                        guard item.backup == .file else { throw VaultFailure.unsupported }
+                        let archive = try PasskeyArchive(local: item, context: context)
+                        try await PasskeyCloud().save(archive)
+                    } else {
+                        try await item.remove()
+                    }
                     result(nil)
                 case "enroll" where SharedVault.connected:
                     result(try await CloudVault().enroll())
@@ -136,9 +148,13 @@ final class AppleBridge: NSObject {
             }
         }
         if call.method == "sync" || call.method == "enroll" { exchange = task }
+        if call.method == "backupPasskey" { backup = task }
     }
 
-    @objc private func closeRecovery() { finishRecovery?(false) }
+    @objc private func closeRecovery() {
+        backup?.cancel()
+        finishRecovery?(false)
+    }
 
     #if os(iOS)
     private func presenter() throws -> UIViewController {
