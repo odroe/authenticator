@@ -97,6 +97,25 @@ struct Passkey: Codable, Equatable {
         await publish(removed: true)
     }
 
+    // Only passkeys are published. Passwords and codes stay in the encrypted
+    // database until the user opens the picker and verifies their identity.
+    @available(iOS 17.0, macOS 14.0, *)
+    static func autoFillStatus(refresh: Bool) async throws -> [String: Any] {
+        let store = ASCredentialIdentityStore.shared
+        guard await store.state().isEnabled else { return ["suggestions": false] }
+        let keys = try all().filter { $0.backup != nil }
+        if refresh { try await store.replaceCredentialIdentities(keys.map(\.identity)) }
+        var status: [String: Any] = ["suggestions": true, "total": keys.count]
+        if #available(iOS 17.4, macOS 14.4, *) {
+            let saved = await store.credentialIdentities(credentialIdentityTypes: .passkey)
+            let indexed = Set(saved.compactMap { ($0 as? ASPasskeyCredentialIdentity)?.credentialID })
+            let active = Set(keys.map(\.credentialID))
+            status["indexed"] = active.intersection(indexed).count
+            status["current"] = active == indexed
+        }
+        return status
+    }
+
     // The system suggestion index is optional. Wait for it before finishing
     // the extension so it can complete its work while the process is alive.
     private func publish(removed: Bool) async {

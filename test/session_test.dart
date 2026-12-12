@@ -180,6 +180,42 @@ void main() {
     },
   );
 
+  testWidgets('passkey suggestions are refreshed only by explicit request', (
+    tester,
+  ) async {
+    device.keys = const [Passkey('key', 'a.invalid', 'mira', backup: .file)];
+    device.verified = true;
+    await tester.runAsync(() => session.start(reason: 'test'));
+    final messenger = tester.binding.defaultBinaryMessenger;
+    final actions = <Object?>[];
+    messenger.setMockMethodCallHandler(vaultPlatform, (call) async {
+      if (call.method != 'autoFillStatus') throw UnsupportedError(call.method);
+      actions.add(call.arguments);
+      final updated = call.arguments == 'refresh';
+      return {
+        'suggestions': true,
+        'total': 1,
+        'indexed': updated ? 1 : 0,
+        'current': updated,
+      };
+    });
+    addTearDown(() => messenger.setMockMethodCallHandler(vaultPlatform, null));
+    await tester.pumpWidget(
+      SessionScope(
+        notifier: session,
+        child: const CupertinoApp(home: PasskeysPage()),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(actions, [null]);
+    expect(find.text('Passkeys in system suggestions · 0 / 1'), findsOneWidget);
+    await tapText(tester, 'Refresh passkey suggestions');
+    expect(actions, [null, 'refresh']);
+    expect(find.text('Passkeys in system suggestions · 1 / 1'), findsOneWidget);
+    expect(find.text('Refresh passkey suggestions'), findsNothing);
+    await tester.pumpWidget(const SizedBox());
+  });
+
   testWidgets(
     'Mac menu respects navigation and Command-L closes the active editor',
     (tester) async {

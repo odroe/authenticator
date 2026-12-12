@@ -78,27 +78,25 @@ class const PasskeyGuide({super.key, final bool compact = false})
             context.t('Passkeys on this device', '此设备上的通行密钥'),
             style: context.type(19, weight: .w600),
           ),
-          Message(
-            !connected
-                ? (Platform.isAndroid
-                      ? context.t(
-                          'This version only provides passkeys on supported Apple devices.',
-                          '当前版本仅在受支持的 Apple 设备上提供通行密钥。',
-                        )
-                      : context.t(
-                          'To use AutoFill and passkeys, install a build signed with Apple credential provider and shared Keychain access.',
-                          '自动填充和通行密钥需要安装已签名并启用凭据提供程序及共享钥匙串权限的版本。',
-                        ))
-                : !available
-                ? context.t(
-                    'Passkeys require iOS 17 or macOS 14 or later.',
-                    '通行密钥需要 iOS 17、macOS 14 或更高版本。',
-                  )
-                : context.t(
-                    'Enable Open Authenticator in AutoFill. In the website’s security settings, choose to create a passkey, then select Open Authenticator and verify your identity.',
-                    '在系统的自动填充中启用 Open Authenticator。进入网站的安全设置，选择创建通行密钥，再选用 Open Authenticator 并验证身份。',
-                  ),
-          ),
+          if (available)
+            const _AutoFillStatus()
+          else
+            Message(
+              !connected
+                  ? (Platform.isAndroid
+                        ? context.t(
+                            'This version only provides passkeys on supported Apple devices.',
+                            '当前版本仅在受支持的 Apple 设备上提供通行密钥。',
+                          )
+                        : context.t(
+                            'To use AutoFill and passkeys, install a build signed with Apple credential provider and shared Keychain access.',
+                            '自动填充和通行密钥需要安装已签名并启用凭据提供程序及共享钥匙串权限的版本。',
+                          ))
+                  : context.t(
+                      'Passkeys require iOS 17 or macOS 14 or later.',
+                      '通行密钥需要 iOS 17、macOS 14 或更高版本。',
+                    ),
+            ),
           if (available) ...[
             Text(
               context.t(
@@ -135,6 +133,122 @@ class const PasskeyGuide({super.key, final bool compact = false})
       ),
     );
   }
+}
+
+class const _AutoFillStatus() extends StatefulWidget {
+  @override
+  State<_AutoFillStatus> createState() => _AutoFillStatusState();
+}
+
+class _AutoFillStatusState() extends State<_AutoFillStatus> {
+  late final AppLifecycleListener _lifecycle;
+  late Future<Map<String, dynamic>?> _status;
+
+  @override
+  void initState() {
+    super.initState();
+    _status = read();
+    // A system confirmation can briefly make the app inactive. Recheck
+    // only after returning from another app, so we keep the prompt's result.
+    _lifecycle = AppLifecycleListener(onShow: reload);
+  }
+
+  Future<Map<String, dynamic>?> read([String? action]) =>
+      vaultPlatform.invokeMapMethod<String, dynamic>('autoFillStatus', action);
+
+  void reload([String? action]) {
+    final next = read(action);
+    setState(() {
+      _status = next;
+    });
+  }
+
+  @override
+  void dispose() {
+    _lifecycle.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => FutureBuilder(
+    future: _status,
+    builder: (context, snapshot) {
+      if (snapshot.connectionState != .done) {
+        return const Padding(
+          padding: EdgeInsets.symmetric(vertical: 16),
+          child: CupertinoActivityIndicator(),
+        );
+      }
+      final state = snapshot.data;
+      if (state == null) {
+        return OptionRow(
+          CupertinoIcons.arrow_clockwise,
+          context.t('Retry AutoFill check', '重新检查自动填充状态'),
+          action: reload,
+        );
+      }
+      final suggestions = state['suggestions'] == true;
+      final enabled = state['enabled'] == true;
+      final indexed = state['indexed'] as int?;
+      final total = state['total'] as int? ?? 0;
+      return Column(
+        crossAxisAlignment: .start,
+        children: [
+          const SizedBox(height: 12),
+          Text(
+            suggestions
+                ? context.t('System suggestions are on', '系统建议已开启')
+                : enabled
+                ? context.t('AutoFill is on', '自动填充已开启')
+                : context.t('System suggestions unavailable', '系统建议暂不可用'),
+            style: context.type(
+              15,
+              color: suggestions || enabled ? context.green : context.ink,
+              weight: .w600,
+            ),
+          ),
+          if (indexed != null && total > 0)
+            Text(
+              context.t(
+                'Passkeys in system suggestions · $indexed / $total',
+                '系统已收录 $indexed / $total 把可用通行密钥',
+              ),
+              style: context.caption,
+            ),
+          if (!suggestions && state['canRequest'] == true)
+            CupertinoButton(
+              padding: EdgeInsets.zero,
+              onPressed: () => reload('enable'),
+              child: Text(context.t('Check and enable AutoFill', '检查并启用自动填充')),
+            ),
+          if (suggestions && state['current'] != true) ...[
+            Message(
+              context.t(
+                'Suggestions share passkey websites, usernames and identifiers with AutoFill. Private keys stay in Keychain.',
+                '更新建议会将通行密钥的网站、用户名和标识符提供给系统自动填充，私钥保留在钥匙串中。',
+              ),
+            ),
+            CupertinoButton(
+              padding: EdgeInsets.zero,
+              onPressed: () => reload('refresh'),
+              child: Text(context.t('Refresh passkey suggestions', '更新通行密钥建议')),
+            ),
+          ],
+          Message(
+            !suggestions && !enabled
+                ? context.t(
+                    'Check that Open Authenticator is on in AutoFill settings. Once enabled, you can select it manually even without suggestions.',
+                    '请在自动填充设置中确认已启用 Open Authenticator。启用后，即使没有系统建议，也可以从菜单中手动选择。',
+                  )
+                : context.t(
+                    'Create a passkey in the website’s security settings. If no suggestion appears at sign-in, choose Open Authenticator from the AutoFill menu.',
+                    '请在网站的安全设置中创建通行密钥。若登录时没有直接建议，可在自动填充菜单中选择 Open Authenticator。',
+                  ),
+          ),
+        ],
+      );
+    },
+  );
 }
 
 class const PasskeyRow(
@@ -357,7 +471,9 @@ class const PasskeysPage({super.key}) extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final session = SessionScope.maybeOf(context);
-    return FormPage(context.t('Passkeys', '通行密钥'), [
+    return FormPage(context.t('Passkeys & AutoFill', '通行密钥与自动填充'), [
+      const PasskeyGuide(),
+      if (session?.passkeys.isNotEmpty == true) const SizedBox(height: 16),
       if (session?.passkeyError == true) ...[
         Message(
           context.t(
@@ -375,7 +491,6 @@ class const PasskeysPage({super.key}) extends StatelessWidget {
         PasskeyRow(item),
         const SizedBox(height: 10),
       ],
-      const PasskeyGuide(),
     ]);
   }
 }

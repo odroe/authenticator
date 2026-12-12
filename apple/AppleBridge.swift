@@ -76,6 +76,17 @@ final class AppleBridge: NSObject {
                     guard #available(iOS 17, macOS 14, *) else { throw VaultFailure.unsupported }
                     try await ASSettingsHelper.openCredentialProviderAppSettings()
                     result(nil)
+                case "autoFillStatus" where SharedVault.connected:
+                    guard #available(iOS 17, macOS 14, *) else { throw VaultFailure.unsupported }
+                    let action = call.arguments as? String
+                    var enabled: Bool?
+                    if action == "enable", #available(iOS 18, macOS 15, *) {
+                        enabled = await ASSettingsHelper.requestToTurnOnCredentialProviderExtension()
+                    }
+                    var status = try await Passkey.autoFillStatus(refresh: action == "refresh")
+                    if #available(iOS 18, macOS 15, *) { status["canRequest"] = enabled == nil }
+                    status["enabled"] = enabled
+                    result(status)
                 case "copy":
                     guard let value = call.arguments as? String else { throw VaultFailure.unsupported }
                     try copy(value)
