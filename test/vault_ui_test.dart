@@ -159,7 +159,8 @@ void main() {
       await tapText(tester, 'Delete account');
       await tapText(tester, 'Delete account');
       expect(repo.get(a), isNull);
-      await tapText(tester, 'Undo');
+      await tester.tap(find.bySemanticsLabel('Undo'));
+      await tester.pumpAndSettle();
       expect(repo.items.keys, [b, a]);
       expect(repo.get(a)!.otp!.counter, 3);
       await tapText(tester, 'First');

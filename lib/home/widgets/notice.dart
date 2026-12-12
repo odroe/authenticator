@@ -55,11 +55,15 @@ class _UndoNoticeState() extends State<UndoNotice> {
         : restored
         ? context.t('Account restored', '账号已恢复')
         : context.t('Undo expired', '撤销时间已过');
-    final text = Text(
-      message,
-      maxLines: 3,
-      overflow: TextOverflow.ellipsis,
-      style: context.type(15, color: ink, weight: .w500),
+    final text = Semantics(
+      liveRegion: true,
+      container: true,
+      child: Text(
+        message,
+        maxLines: 3,
+        overflow: TextOverflow.ellipsis,
+        style: context.type(15, color: ink, weight: .w500),
+      ),
     );
     final action = label == null
         ? null
@@ -91,21 +95,15 @@ class _UndoNoticeState() extends State<UndoNotice> {
               crossAxisAlignment: .stretch,
               mainAxisSize: .min,
               children: [
-                Semantics(
-                  liveRegion: true,
-                  container: true,
-                  child: context.large
-                      ? Column(
-                          crossAxisAlignment: .start,
-                          children: [text, ?action],
-                        )
-                      : Row(
-                          children: [
-                            Expanded(child: text),
-                            ?action,
-                          ],
-                        ),
-                ),
+                if (context.large)
+                  Column(crossAxisAlignment: .start, children: [text, ?action])
+                else
+                  Row(
+                    children: [
+                      Expanded(child: text),
+                      ?action,
+                    ],
+                  ),
                 if (deadline != null) ...[
                   const SizedBox(height: 4),
                   ExcludeSemantics(
