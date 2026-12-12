@@ -7,15 +7,27 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		09A6CF93CC62CED11128ACCC /* SharedVault.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0AE7EF98BB50BD2887E39D5F /* SharedVault.swift */; };
 		1498D2341E8E89220040F4C2 /* GeneratedPluginRegistrant.m in Sources */ = {isa = PBXBuildFile; fileRef = 1498D2331E8E89220040F4C2 /* GeneratedPluginRegistrant.m */; };
 		331C808B294A63AB00263BE5 /* RunnerTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 331C807B294A618700263BE5 /* RunnerTests.swift */; };
 		3B3967161E833CAA004F5970 /* AppFrameworkInfo.plist in Resources */ = {isa = PBXBuildFile; fileRef = 3B3967151E833CAA004F5970 /* AppFrameworkInfo.plist */; };
+		3F8494A05B98C30D53B208B3 /* WebAuthn.swift in Sources */ = {isa = PBXBuildFile; fileRef = 962099ACBAFFD906B2CD1DA3 /* WebAuthn.swift */; };
+		40BB52123706DD3BA9BAC883 /* Foundation.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 9B26C3CDF57D367AF435365F /* Foundation.framework */; };
+		48556FF114E06D17B9556CD0 /* Pods_CredentialProvider.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 90EDEF68C768500A33114E8A /* Pods_CredentialProvider.framework */; };
 		74858FAF1ED2DC5600515810 /* AppDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 74858FAE1ED2DC5600515810 /* AppDelegate.swift */; };
 		7884E8682EC3CC0700C636F2 /* SceneDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7884E8672EC3CC0400C636F2 /* SceneDelegate.swift */; };
+		7A2400D368B2D05AFA9F8DF0 /* ReadVault.swift in Sources */ = {isa = PBXBuildFile; fileRef = E37CF0E51F19B5394F6CA02B /* ReadVault.swift */; };
+		7DCC4554D076D5E9293D1CD9 /* CloudVault.swift in Sources */ = {isa = PBXBuildFile; fileRef = A16C8BFB2A12C226424D5BE3 /* CloudVault.swift */; };
+		89DEF66C1FD890C8C334B3CE /* Passkeys.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3AE0AD6C97A5A69433A76E1F /* Passkeys.swift */; };
 		97C146FC1CF9000F007C117D /* Main.storyboard in Resources */ = {isa = PBXBuildFile; fileRef = 97C146FA1CF9000F007C117D /* Main.storyboard */; };
 		97C146FE1CF9000F007C117D /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 97C146FD1CF9000F007C117D /* Assets.xcassets */; };
 		97C147011CF9000F007C117D /* LaunchScreen.storyboard in Resources */ = {isa = PBXBuildFile; fileRef = 97C146FF1CF9000F007C117D /* LaunchScreen.storyboard */; };
 		A33053F2BBACE79B96B23AB1 /* Pods_Runner.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 291C0229F570DFA4542119D4 /* Pods_Runner.framework */; };
+		A5772B872B6C03412178A663 /* CredentialProviderViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = B6775D2D69FB948A1DC2D57D /* CredentialProviderViewController.swift */; };
+		C646C09BC5E5F6DCBBA5F82D /* SharedVault.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0AE7EF98BB50BD2887E39D5F /* SharedVault.swift */; };
+		CA60F28FEA968CDA20EC71F8 /* Passkeys.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3AE0AD6C97A5A69433A76E1F /* Passkeys.swift */; };
+		E2AE4415E291BA6535315835 /* AppleBridge.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9B45D6D550BD1639DD83AC03 /* AppleBridge.swift */; };
+		E358BEB78D7CE5767D939144 /* CredentialProvider.appex in Embed App Extensions */ = {isa = PBXBuildFile; fileRef = 0B656BD6F6C5465D66CB2FCD /* CredentialProvider.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -25,6 +37,13 @@
 			proxyType = 1;
 			remoteGlobalIDString = 97C146ED1CF9000F007C117D;
 			remoteInfo = Runner;
+		};
+		D6A4D940C02B7B7BCAFDD150 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 97C146E61CF9000F007C117D /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 9BBED0D94AC7139A048D99E5;
+			remoteInfo = CredentialProvider;
 		};
 /* End PBXContainerItemProxy section */
 
@@ -39,22 +58,41 @@
 			name = "Embed Frameworks";
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		EE8EE2BCBD63564AAE42E84F /* Embed App Extensions */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "";
+			dstSubfolderSpec = 13;
+			files = (
+				E358BEB78D7CE5767D939144 /* CredentialProvider.appex in Embed App Extensions */,
+			);
+			name = "Embed App Extensions";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
 		03AB8BBAD5FDE3CF3C3FB34C /* Pods-Runner.profile.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-Runner.profile.xcconfig"; path = "Target Support Files/Pods-Runner/Pods-Runner.profile.xcconfig"; sourceTree = "<group>"; };
+		0AE7EF98BB50BD2887E39D5F /* SharedVault.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = SharedVault.swift; sourceTree = "<group>"; };
+		0B656BD6F6C5465D66CB2FCD /* CredentialProvider.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = CredentialProvider.appex; sourceTree = BUILT_PRODUCTS_DIR; };
 		11C76A37117F4500EC1AA44F /* Pods-Runner.release.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-Runner.release.xcconfig"; path = "Target Support Files/Pods-Runner/Pods-Runner.release.xcconfig"; sourceTree = "<group>"; };
 		1498D2321E8E86230040F4C2 /* GeneratedPluginRegistrant.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = GeneratedPluginRegistrant.h; sourceTree = "<group>"; };
 		1498D2331E8E89220040F4C2 /* GeneratedPluginRegistrant.m */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.objc; path = GeneratedPluginRegistrant.m; sourceTree = "<group>"; };
+		227A140A6CEF2826ED9DBA90 /* Pods-CredentialProvider.profile.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-CredentialProvider.profile.xcconfig"; path = "Target Support Files/Pods-CredentialProvider/Pods-CredentialProvider.profile.xcconfig"; sourceTree = "<group>"; };
+		240200D1C1E56B4E1AB63BA3 /* Pods-CredentialProvider.debug.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-CredentialProvider.debug.xcconfig"; path = "Target Support Files/Pods-CredentialProvider/Pods-CredentialProvider.debug.xcconfig"; sourceTree = "<group>"; };
 		291C0229F570DFA4542119D4 /* Pods_Runner.framework */ = {isa = PBXFileReference; explicitFileType = wrapper.framework; includeInIndex = 0; path = Pods_Runner.framework; sourceTree = BUILT_PRODUCTS_DIR; };
+		323C514396317CD2FF4C5EA4 /* Pods-CredentialProvider.release.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-CredentialProvider.release.xcconfig"; path = "Target Support Files/Pods-CredentialProvider/Pods-CredentialProvider.release.xcconfig"; sourceTree = "<group>"; };
 		331C807B294A618700263BE5 /* RunnerTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RunnerTests.swift; sourceTree = "<group>"; };
 		331C8081294A63A400263BE5 /* RunnerTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = RunnerTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		3AE0AD6C97A5A69433A76E1F /* Passkeys.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = Passkeys.swift; sourceTree = "<group>"; };
 		3B3967151E833CAA004F5970 /* AppFrameworkInfo.plist */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text.plist.xml; name = AppFrameworkInfo.plist; path = Flutter/AppFrameworkInfo.plist; sourceTree = "<group>"; };
 		74858FAD1ED2DC5600515810 /* Runner-Bridging-Header.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = "Runner-Bridging-Header.h"; sourceTree = "<group>"; };
 		74858FAE1ED2DC5600515810 /* AppDelegate.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = AppDelegate.swift; sourceTree = "<group>"; };
 		75431D72BCBE96E8440CD29E /* Pods-Runner.debug.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-Runner.debug.xcconfig"; path = "Target Support Files/Pods-Runner/Pods-Runner.debug.xcconfig"; sourceTree = "<group>"; };
 		7884E8672EC3CC0400C636F2 /* SceneDelegate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SceneDelegate.swift; sourceTree = "<group>"; };
 		7AFA3C8E1D35360C0083082E /* Release.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; name = Release.xcconfig; path = Flutter/Release.xcconfig; sourceTree = "<group>"; };
+		90EDEF68C768500A33114E8A /* Pods_CredentialProvider.framework */ = {isa = PBXFileReference; explicitFileType = wrapper.framework; includeInIndex = 0; path = Pods_CredentialProvider.framework; sourceTree = BUILT_PRODUCTS_DIR; };
+		962099ACBAFFD906B2CD1DA3 /* WebAuthn.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = WebAuthn.swift; path = Provider/WebAuthn.swift; sourceTree = "<group>"; };
 		9740EEB21CF90195004384FC /* Debug.xcconfig */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text.xcconfig; name = Debug.xcconfig; path = Flutter/Debug.xcconfig; sourceTree = "<group>"; };
 		9740EEB31CF90195004384FC /* Generated.xcconfig */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text.xcconfig; name = Generated.xcconfig; path = Flutter/Generated.xcconfig; sourceTree = "<group>"; };
 		97C146EE1CF9000F007C117D /* Runner.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Runner.app; sourceTree = BUILT_PRODUCTS_DIR; };
@@ -62,9 +100,23 @@
 		97C146FD1CF9000F007C117D /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		97C147001CF9000F007C117D /* Base */ = {isa = PBXFileReference; lastKnownFileType = file.storyboard; name = Base; path = Base.lproj/LaunchScreen.storyboard; sourceTree = "<group>"; };
 		97C147021CF9000F007C117D /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
+		9B26C3CDF57D367AF435365F /* Foundation.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = Foundation.framework; path = Platforms/iPhoneOS.platform/Developer/SDKs/iPhoneOS26.0.sdk/System/Library/Frameworks/Foundation.framework; sourceTree = DEVELOPER_DIR; };
+		9B45D6D550BD1639DD83AC03 /* AppleBridge.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = AppleBridge.swift; sourceTree = "<group>"; };
+		A16C8BFB2A12C226424D5BE3 /* CloudVault.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = CloudVault.swift; sourceTree = "<group>"; };
+		B6775D2D69FB948A1DC2D57D /* CredentialProviderViewController.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = CredentialProviderViewController.swift; path = Provider/CredentialProviderViewController.swift; sourceTree = "<group>"; };
+		E37CF0E51F19B5394F6CA02B /* ReadVault.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = ReadVault.swift; path = Provider/ReadVault.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
+		75B8AB257712FAACC8317D31 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				40BB52123706DD3BA9BAC883 /* Foundation.framework in Frameworks */,
+				48556FF114E06D17B9556CD0 /* Pods_CredentialProvider.framework in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 		97C146EB1CF9000F007C117D /* Frameworks */ = {
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
@@ -76,6 +128,29 @@
 /* End PBXFrameworksBuildPhase section */
 
 /* Begin PBXGroup section */
+		100FE6C82757B155FF219410 /* Apple credentials */ = {
+			isa = PBXGroup;
+			children = (
+				0AE7EF98BB50BD2887E39D5F /* SharedVault.swift */,
+				3AE0AD6C97A5A69433A76E1F /* Passkeys.swift */,
+				9B45D6D550BD1639DD83AC03 /* AppleBridge.swift */,
+				A16C8BFB2A12C226424D5BE3 /* CloudVault.swift */,
+				B6775D2D69FB948A1DC2D57D /* CredentialProviderViewController.swift */,
+				E37CF0E51F19B5394F6CA02B /* ReadVault.swift */,
+				962099ACBAFFD906B2CD1DA3 /* WebAuthn.swift */,
+			);
+			name = "Apple credentials";
+			path = ../apple;
+			sourceTree = "<group>";
+		};
+		15F61DFA210F5A7601EBAEB7 /* iOS */ = {
+			isa = PBXGroup;
+			children = (
+				9B26C3CDF57D367AF435365F /* Foundation.framework */,
+			);
+			name = iOS;
+			sourceTree = "<group>";
+		};
 		331C8082294A63A400263BE5 /* RunnerTests */ = {
 			isa = PBXGroup;
 			children = (
@@ -90,6 +165,9 @@
 				75431D72BCBE96E8440CD29E /* Pods-Runner.debug.xcconfig */,
 				11C76A37117F4500EC1AA44F /* Pods-Runner.release.xcconfig */,
 				03AB8BBAD5FDE3CF3C3FB34C /* Pods-Runner.profile.xcconfig */,
+				323C514396317CD2FF4C5EA4 /* Pods-CredentialProvider.release.xcconfig */,
+				240200D1C1E56B4E1AB63BA3 /* Pods-CredentialProvider.debug.xcconfig */,
+				227A140A6CEF2826ED9DBA90 /* Pods-CredentialProvider.profile.xcconfig */,
 			);
 			name = Pods;
 			path = Pods;
@@ -99,6 +177,8 @@
 			isa = PBXGroup;
 			children = (
 				291C0229F570DFA4542119D4 /* Pods_Runner.framework */,
+				15F61DFA210F5A7601EBAEB7 /* iOS */,
+				90EDEF68C768500A33114E8A /* Pods_CredentialProvider.framework */,
 			);
 			name = Frameworks;
 			sourceTree = "<group>";
@@ -123,6 +203,7 @@
 				331C8082294A63A400263BE5 /* RunnerTests */,
 				3A8F583A05B0C91E35A94743 /* Pods */,
 				89960FEE356EC9BA3F67615D /* Frameworks */,
+				100FE6C82757B155FF219410 /* Apple credentials */,
 			);
 			sourceTree = "<group>";
 		};
@@ -131,6 +212,7 @@
 			children = (
 				97C146EE1CF9000F007C117D /* Runner.app */,
 				331C8081294A63A400263BE5 /* RunnerTests.xctest */,
+				0B656BD6F6C5465D66CB2FCD /* CredentialProvider.appex */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -176,6 +258,7 @@
 			buildConfigurationList = 97C147051CF9000F007C117D /* Build configuration list for PBXNativeTarget "Runner" */;
 			buildPhases = (
 				3119EA04F90D8A409440152E /* [CP] Check Pods Manifest.lock */,
+				EE8EE2BCBD63564AAE42E84F /* Embed App Extensions */,
 				9740EEB61CF901F6004384FC /* Run Script */,
 				97C146EA1CF9000F007C117D /* Sources */,
 				97C146EB1CF9000F007C117D /* Frameworks */,
@@ -187,11 +270,31 @@
 			buildRules = (
 			);
 			dependencies = (
+				D006B9754690573DE697A594 /* PBXTargetDependency */,
 			);
 			name = Runner;
 			productName = Runner;
 			productReference = 97C146EE1CF9000F007C117D /* Runner.app */;
 			productType = "com.apple.product-type.application";
+		};
+		9BBED0D94AC7139A048D99E5 /* CredentialProvider */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = E20E8BF15BAA17C05152F6D3 /* Build configuration list for PBXNativeTarget "CredentialProvider" */;
+			buildPhases = (
+				7BF71CEA77AED7ED6F23B1DE /* [CP] Check Pods Manifest.lock */,
+				CC8E4F7E6E696ED3330A10ED /* Sources */,
+				75B8AB257712FAACC8317D31 /* Frameworks */,
+				D3349163529194735BD028C4 /* Resources */,
+				C8E17E3C0596539208C21CCC /* [CP] Copy Pods Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = CredentialProvider;
+			productName = CredentialProvider;
+			productReference = 0B656BD6F6C5465D66CB2FCD /* CredentialProvider.appex */;
+			productType = "com.apple.product-type.app-extension";
 		};
 /* End PBXNativeTarget section */
 
@@ -228,6 +331,7 @@
 			targets = (
 				97C146ED1CF9000F007C117D /* Runner */,
 				331C8080294A63A400263BE5 /* RunnerTests */,
+				9BBED0D94AC7139A048D99E5 /* CredentialProvider */,
 			);
 		};
 /* End PBXProject section */
@@ -248,6 +352,13 @@
 				3B3967161E833CAA004F5970 /* AppFrameworkInfo.plist in Resources */,
 				97C146FE1CF9000F007C117D /* Assets.xcassets in Resources */,
 				97C146FC1CF9000F007C117D /* Main.storyboard in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		D3349163529194735BD028C4 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -292,6 +403,28 @@
 			shellPath = /bin/sh;
 			shellScript = "/bin/sh \"$FLUTTER_ROOT/packages/flutter_tools/bin/xcode_backend.sh\" embed_and_thin";
 		};
+		7BF71CEA77AED7ED6F23B1DE /* [CP] Check Pods Manifest.lock */ = {
+			isa = PBXShellScriptBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			inputFileListPaths = (
+			);
+			inputPaths = (
+				"${PODS_PODFILE_DIR_PATH}/Podfile.lock",
+				"${PODS_ROOT}/Manifest.lock",
+			);
+			name = "[CP] Check Pods Manifest.lock";
+			outputFileListPaths = (
+			);
+			outputPaths = (
+				"$(DERIVED_FILE_DIR)/Pods-CredentialProvider-checkManifestLockResult.txt",
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+			shellPath = /bin/sh;
+			shellScript = "diff \"${PODS_PODFILE_DIR_PATH}/Podfile.lock\" \"${PODS_ROOT}/Manifest.lock\" > /dev/null\nif [ $? != 0 ] ; then\n    # print error to STDERR\n    echo \"error: The sandbox is not in sync with the Podfile.lock. Run 'pod install' or update your CocoaPods installation.\" >&2\n    exit 1\nfi\n# This output is used by Xcode 'outputs' to avoid re-running this script phase.\necho \"SUCCESS\" > \"${SCRIPT_OUTPUT_FILE_0}\"\n";
+			showEnvVarsInLog = 0;
+		};
 		9740EEB61CF901F6004384FC /* Run Script */ = {
 			isa = PBXShellScriptBuildPhase;
 			alwaysOutOfDate = 1;
@@ -324,6 +457,23 @@
 			shellScript = "\"${PODS_ROOT}/Target Support Files/Pods-Runner/Pods-Runner-frameworks.sh\"\n";
 			showEnvVarsInLog = 0;
 		};
+		C8E17E3C0596539208C21CCC /* [CP] Copy Pods Resources */ = {
+			isa = PBXShellScriptBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			inputFileListPaths = (
+				"${PODS_ROOT}/Target Support Files/Pods-CredentialProvider/Pods-CredentialProvider-resources-${CONFIGURATION}-input-files.xcfilelist",
+			);
+			name = "[CP] Copy Pods Resources";
+			outputFileListPaths = (
+				"${PODS_ROOT}/Target Support Files/Pods-CredentialProvider/Pods-CredentialProvider-resources-${CONFIGURATION}-output-files.xcfilelist",
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+			shellPath = /bin/sh;
+			shellScript = "\"${PODS_ROOT}/Target Support Files/Pods-CredentialProvider/Pods-CredentialProvider-resources.sh\"\n";
+			showEnvVarsInLog = 0;
+		};
 /* End PBXShellScriptBuildPhase section */
 
 /* Begin PBXSourcesBuildPhase section */
@@ -342,6 +492,22 @@
 				74858FAF1ED2DC5600515810 /* AppDelegate.swift in Sources */,
 				1498D2341E8E89220040F4C2 /* GeneratedPluginRegistrant.m in Sources */,
 				7884E8682EC3CC0700C636F2 /* SceneDelegate.swift in Sources */,
+				09A6CF93CC62CED11128ACCC /* SharedVault.swift in Sources */,
+				89DEF66C1FD890C8C334B3CE /* Passkeys.swift in Sources */,
+				E2AE4415E291BA6535315835 /* AppleBridge.swift in Sources */,
+				7DCC4554D076D5E9293D1CD9 /* CloudVault.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		CC8E4F7E6E696ED3330A10ED /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				C646C09BC5E5F6DCBBA5F82D /* SharedVault.swift in Sources */,
+				CA60F28FEA968CDA20EC71F8 /* Passkeys.swift in Sources */,
+				A5772B872B6C03412178A663 /* CredentialProviderViewController.swift in Sources */,
+				7A2400D368B2D05AFA9F8DF0 /* ReadVault.swift in Sources */,
+				3F8494A05B98C30D53B208B3 /* WebAuthn.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -352,6 +518,12 @@
 			isa = PBXTargetDependency;
 			target = 97C146ED1CF9000F007C117D /* Runner */;
 			targetProxy = 331C8085294A63A400263BE5 /* PBXContainerItemProxy */;
+		};
+		D006B9754690573DE697A594 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			name = CredentialProvider;
+			target = 9BBED0D94AC7139A048D99E5 /* CredentialProvider */;
+			targetProxy = D6A4D940C02B7B7BCAFDD150 /* PBXContainerItemProxy */;
 		};
 /* End PBXTargetDependency section */
 
@@ -434,6 +606,7 @@
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CLANG_ENABLE_MODULES = YES;
+				CODE_SIGN_ENTITLEMENTS = "Runner/Runner$(VAULT_SERVICES).entitlements";
 				CURRENT_PROJECT_VERSION = "$(FLUTTER_BUILD_NUMBER)";
 				ENABLE_BITCODE = NO;
 				INFOPLIST_FILE = Runner/Info.plist;
@@ -495,6 +668,31 @@
 				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/Runner.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/Runner";
 			};
 			name = Profile;
+		};
+		7A188DBC2F6C8AF4B62C07B7 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = 240200D1C1E56B4E1AB63BA3 /* Pods-CredentialProvider.debug.xcconfig */;
+			buildSettings = {
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				CLANG_ENABLE_OBJC_WEAK = NO;
+				CODE_SIGN_ENTITLEMENTS = "Provider$(VAULT_SERVICES).entitlements";
+				CURRENT_PROJECT_VERSION = 2;
+				ENABLE_USER_SCRIPT_SANDBOXING = NO;
+				INFOPLIST_FILE = ../apple/Provider/Info.plist;
+				IPHONEOS_DEPLOYMENT_TARGET = 15.0;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				MARKETING_VERSION = 0.1.1;
+				PRODUCT_BUNDLE_IDENTIFIER = odroe.ootp.authenticator.CredentialProvider;
+				SDKROOT = iphoneos;
+				SKIP_INSTALL = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
 		};
 		97C147031CF9000F007C117D /* Debug */ = {
 			isa = XCBuildConfiguration;
@@ -615,6 +813,7 @@
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CLANG_ENABLE_MODULES = YES;
+				CODE_SIGN_ENTITLEMENTS = "Runner/Runner$(VAULT_SERVICES).entitlements";
 				CURRENT_PROJECT_VERSION = "$(FLUTTER_BUILD_NUMBER)";
 				ENABLE_BITCODE = NO;
 				INFOPLIST_FILE = Runner/Info.plist;
@@ -637,6 +836,7 @@
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CLANG_ENABLE_MODULES = YES;
+				CODE_SIGN_ENTITLEMENTS = "Runner/Runner$(VAULT_SERVICES).entitlements";
 				CURRENT_PROJECT_VERSION = "$(FLUTTER_BUILD_NUMBER)";
 				ENABLE_BITCODE = NO;
 				INFOPLIST_FILE = Runner/Info.plist;
@@ -649,6 +849,58 @@
 				SWIFT_OBJC_BRIDGING_HEADER = "Runner/Runner-Bridging-Header.h";
 				SWIFT_VERSION = 5.0;
 				VERSIONING_SYSTEM = "apple-generic";
+			};
+			name = Release;
+		};
+		97E19F1959D99552119DAE0F /* Profile */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = 227A140A6CEF2826ED9DBA90 /* Pods-CredentialProvider.profile.xcconfig */;
+			buildSettings = {
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				CLANG_ENABLE_OBJC_WEAK = NO;
+				CODE_SIGN_ENTITLEMENTS = "Provider$(VAULT_SERVICES).entitlements";
+				CURRENT_PROJECT_VERSION = 2;
+				ENABLE_USER_SCRIPT_SANDBOXING = NO;
+				INFOPLIST_FILE = ../apple/Provider/Info.plist;
+				IPHONEOS_DEPLOYMENT_TARGET = 15.0;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				MARKETING_VERSION = 0.1.1;
+				PRODUCT_BUNDLE_IDENTIFIER = odroe.ootp.authenticator.CredentialProvider;
+				SDKROOT = iphoneos;
+				SKIP_INSTALL = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				VALIDATE_PRODUCT = YES;
+			};
+			name = Profile;
+		};
+		980F66964669885664D97381 /* Release */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = 323C514396317CD2FF4C5EA4 /* Pods-CredentialProvider.release.xcconfig */;
+			buildSettings = {
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				CLANG_ENABLE_OBJC_WEAK = NO;
+				CODE_SIGN_ENTITLEMENTS = "Provider$(VAULT_SERVICES).entitlements";
+				CURRENT_PROJECT_VERSION = 2;
+				ENABLE_USER_SCRIPT_SANDBOXING = NO;
+				INFOPLIST_FILE = ../apple/Provider/Info.plist;
+				IPHONEOS_DEPLOYMENT_TARGET = 15.0;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				MARKETING_VERSION = 0.1.1;
+				PRODUCT_BUNDLE_IDENTIFIER = odroe.ootp.authenticator.CredentialProvider;
+				SDKROOT = iphoneos;
+				SKIP_INSTALL = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				VALIDATE_PRODUCT = YES;
 			};
 			name = Release;
 		};
@@ -681,6 +933,16 @@
 				97C147061CF9000F007C117D /* Debug */,
 				97C147071CF9000F007C117D /* Release */,
 				249021D4217E4FDB00AE95B9 /* Profile */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		E20E8BF15BAA17C05152F6D3 /* Build configuration list for PBXNativeTarget "CredentialProvider" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				980F66964669885664D97381 /* Release */,
+				7A188DBC2F6C8AF4B62C07B7 /* Debug */,
+				97E19F1959D99552119DAE0F /* Profile */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;

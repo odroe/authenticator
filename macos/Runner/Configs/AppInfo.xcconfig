@@ -1,0 +1,3 @@
+PRODUCT_NAME = Open Authenticator
+PRODUCT_BUNDLE_IDENTIFIER = odroe.ootp.authenticator
+PRODUCT_COPYRIGHT = Copyright © 2026 Odroe Inc.

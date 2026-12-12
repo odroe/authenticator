@@ -4,21 +4,16 @@
 <dict>
 	<key>ITSAppUsesNonExemptEncryption</key>
 	<false/>
-	<key>CFBundleURLTypes</key>
-	<array>
-		<dict>
-			<key>CFBundleURLSchemes</key>
-			<array>
-				<string>https</string>
-			</array>
-			<key>CFBundleURLName</key>
-			<string>ootp</string>
-		</dict>
-	</array>
+	<key>NSFaceIDUsageDescription</key>
+	<string>Use Face ID to unlock your accounts and change app lock settings.</string>
 	<key>NSCameraUsageDescription</key>
-	<string>Camera permission is required for QR Code scanning.</string>
+	<string>Scan a QR code to add your account.</string>
 	<key>NSHumanReadableCopyright</key>
 	<string>Odroe Inc.</string>
+	<key>VaultKeychainGroup</key>
+	<string>$(AppIdentifierPrefix)odroe.ootp.authenticator</string>
+	<key>VaultServices</key>
+	<string>$(VAULT_SERVICES)</string>
 	<key>CFBundleDevelopmentRegion</key>
 	<string>$(DEVELOPMENT_LANGUAGE)</string>
 	<key>CFBundleDisplayName</key>
@@ -47,6 +42,8 @@
 	<string>Main</string>
 	<key>UISupportedInterfaceOrientations</key>
 	<array>
+		<string>UIInterfaceOrientationLandscapeLeft</string>
+		<string>UIInterfaceOrientationLandscapeRight</string>
 		<string>UIInterfaceOrientationPortrait</string>
 	</array>
 	<key>UISupportedInterfaceOrientations~ipad</key>
