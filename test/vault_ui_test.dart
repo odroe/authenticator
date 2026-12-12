@@ -64,7 +64,7 @@ void main() {
   );
 
   testWidgets(
-    'attaching a code to an explicit login preserves its other credentials',
+    'attaching and removing a code keeps the login and other credentials',
     (tester) async {
       screen(tester, 400, 820);
       final repo = memoryRepository();
@@ -85,7 +85,13 @@ void main() {
       await tapText(tester, 'Review');
       expect(find.textContaining('Northwind · Mira'), findsOneWidget);
       await tapText(tester, 'Save to account');
-      expect(repo.get(key), value.copyWith(otp: const Otp(secret: publicSeed)));
+      expect(repo.get(key), value.withOtp(const Otp(secret: publicSeed)));
+      await tapText(tester, 'Remove verification code');
+      await tapText(tester, 'Cancel');
+      expect(repo.get(key)!.otp, isNotNull);
+      await tapText(tester, 'Remove verification code');
+      await tapText(tester, 'Remove code');
+      expect(repo.get(key), value);
       await tester.pumpWidget(const SizedBox());
     },
   );

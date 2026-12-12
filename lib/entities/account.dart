@@ -79,7 +79,6 @@ class Account({
     String? website,
     String? password,
     String? notes,
-    Otp? otp,
     bool? favorite,
     Iterable<String>? recoveryCodes,
   }) => Account(
@@ -88,9 +87,21 @@ class Account({
     website: website ?? this.website,
     password: password ?? this.password,
     notes: notes ?? this.notes,
-    otp: otp ?? this.otp,
+    otp: otp,
     favorite: favorite ?? this.favorite,
     recoveryCodes: recoveryCodes ?? this.recoveryCodes,
+  );
+
+  /// Setup and removal are separate from editing a login's labels.
+  Account withOtp(Otp? value) => Account(
+    issuer: issuer,
+    name: name,
+    website: website,
+    password: password,
+    notes: notes,
+    otp: value,
+    favorite: favorite,
+    recoveryCodes: recoveryCodes,
   );
 
   @override

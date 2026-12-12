@@ -100,7 +100,9 @@ void main() {
       device.verified = true;
       await tester.runAsync(() => session.start(reason: 'test'));
       final repo = session.repository!;
-      repo.add(fixtureAccount('Example', name: 'mira'));
+      repo.add(
+        fixtureAccount('Example', name: 'mira').copyWith(password: 'demo'),
+      );
       final old = fixtureAccount('Deleted');
       repo.delete(repo.add(old), old);
       await tester.pumpWidget(Application(session));
@@ -109,6 +111,12 @@ void main() {
       await tester.tap(find.bySemanticsLabel('Edit account'));
       await tester.pumpAndSettle();
       await tester.enterText(field('Username'), 'unsaved');
+      await tester.tap(find.bySemanticsLabel('Show password'));
+      await tester.pumpAndSettle();
+      expect(
+        tester.widget<CupertinoTextField>(field('Password')).obscureText,
+        isFalse,
+      );
       session.lifecycle(.inactive);
       await tester.pump();
       expect(
@@ -119,6 +127,10 @@ void main() {
       session.lifecycle(.resumed);
       await tester.pumpAndSettle();
       expect(find.text('unsaved'), findsOneWidget);
+      expect(
+        tester.widget<CupertinoTextField>(field('Password')).obscureText,
+        isTrue,
+      );
       session.lifecycle(.hidden);
       await tester.pump(const Duration(minutes: 1));
       expect(session.status, VaultStatus.locked);

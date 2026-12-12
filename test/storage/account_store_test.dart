@@ -260,7 +260,7 @@ void main() {
     final original = fixtureAccount('Acme', counter: 7);
     final other = fixtureAccount('Other');
     store.insertNewBatch({'k': original, 'o': other});
-    final advanced = original.copyWith(otp: original.otp!.next());
+    final advanced = original.withOtp(original.otp!.next());
     store.replaceIfUnchanged('k', original, advanced);
     expect(
       () => store.replaceIfUnchanged('k', original, other),

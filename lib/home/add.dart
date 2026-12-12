@@ -257,11 +257,7 @@ Future<String?> reviewSetup(
   }
   try {
     if (target == null) return repo.add(account);
-    repo.replace(
-      target.key,
-      target.value,
-      target.value.copyWith(otp: account.otp),
-    );
+    repo.replace(target.key, target.value, target.value.withOtp(account.otp));
     return target.key;
   } catch (_) {
     await context.alert(

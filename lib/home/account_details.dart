@@ -1,5 +1,3 @@
-import 'dart:async';
-
 import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:url_launcher/url_launcher.dart';
 
@@ -8,6 +6,7 @@ import '../repository.dart';
 import '../session.dart';
 import '../ui/copy.dart';
 import '../ui/design.dart';
+import '../ui/disclosure.dart';
 import 'account_editor.dart';
 import 'add.dart';
 import 'passkeys.dart';
@@ -59,6 +58,38 @@ class const AccountDetails(
       );
     } catch (_) {
       _failed(context);
+    }
+  }
+
+  Future<void> removeOtp(BuildContext context, Account account) async {
+    final confirmed = await context.confirm(
+      title: context.t('Remove verification code?', '移除验证码？'),
+      detail: [
+        account.label,
+        context.t(
+          'This removes the verification key and its settings. Your other credentials stay here. Two-factor authentication stays on at the service. Check another way to sign in first.',
+          '此操作会移除验证密钥和相应设置，保留其他凭据。服务端的双重认证仍然开启，请先确认其他登录方式可用。',
+        ),
+        if (account.otp?.type == .HOTP)
+          context.t(
+            'Without HOTP, this login becomes eligible for iCloud sync.',
+            '移除 HOTP 后，此账号将可以参与 iCloud 同步。',
+          )
+        else
+          context.t(
+            'The key is removed on synced devices too.',
+            '同步设备上的验证密钥也会被移除。',
+          ),
+      ].join('\n\n'),
+      action: context.t('Remove code', '移除验证码'),
+      destructive: true,
+    );
+    if (!confirmed || !context.mounted) return;
+    try {
+      AccountScope.read(context)
+          .replace(accountKey, account, account.withOtp(null));
+    } catch (_) {
+      await _failed(context);
     }
   }
 
@@ -247,6 +278,17 @@ class const AccountDetails(
                 action: () =>
                     context.showPage<String>(AccountEditor(entry: entry)),
               ),
+            if (otp != null &&
+                (account.password.isNotEmpty ||
+                    account.recoveryCodes.isNotEmpty ||
+                    account.website.isNotEmpty ||
+                    account.notes.isNotEmpty))
+              OptionRow(
+                CupertinoIcons.minus_circle,
+                context.t('Remove verification code', '移除验证码'),
+                color: context.danger,
+                action: () => removeOtp(context, account),
+              ),
           ],
         ),
       ),
@@ -286,40 +328,16 @@ class const _Value(
   State<_Value> createState() => _ValueState();
 }
 
-class _ValueState() extends State<_Value> {
-  Timer? reveal;
-  void toggle() {
-    setState(() {
-      if (reveal != null) {
-        reveal!.cancel();
-        reveal = null;
-      } else {
-        reveal = Timer(
-          const Duration(seconds: 20),
-          () => setState(() => reveal = null),
-        );
-      }
-    });
-  }
-
+class _ValueState() extends State<_Value> with TemporaryDisclosure {
   @override
   void didUpdateWidget(_Value oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (widget.value != oldWidget.value) {
-      reveal?.cancel();
-      reveal = null;
-    }
-  }
-
-  @override
-  void dispose() {
-    reveal?.cancel();
-    super.dispose();
+    if (widget.value != oldWidget.value) conceal();
   }
 
   @override
   Widget build(BuildContext context) {
-    final hidden = widget.secret && reveal == null;
+    final hidden = widget.secret && !revealed;
     final contents = Column(
       crossAxisAlignment: .start,
       children: [
@@ -348,7 +366,7 @@ class _ValueState() extends State<_Value> {
                     'Hide ${widget.label.toLowerCase()}',
                     '隐藏${widget.label}',
                   ),
-            toggle,
+            toggleDisclosure,
           ),
         CopyButton(
           widget.value,

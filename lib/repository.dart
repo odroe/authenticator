@@ -47,7 +47,7 @@ class AccountRepository(final AccountStore store) extends ChangeNotifier {
   }
 
   void advanceHotp(String key, Account expected) {
-    replace(key, expected, expected.copyWith(otp: expected.otp!.next()));
+    replace(key, expected, expected.withOtp(expected.otp!.next()));
   }
 
   void reorder(List<String> keys) {

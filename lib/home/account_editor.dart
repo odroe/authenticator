@@ -3,6 +3,7 @@ import 'package:cupertino_ui/cupertino_ui.dart';
 import '../entities/account.dart';
 import '../repository.dart';
 import '../ui/design.dart';
+import '../ui/disclosure.dart';
 import 'generator.dart';
 
 class const AccountEditor({
@@ -14,7 +15,9 @@ class const AccountEditor({
   State<AccountEditor> createState() => _AccountEditorState();
 }
 
-class _AccountEditorState() extends State<AccountEditor> {
+class _AccountEditorState()
+    extends State<AccountEditor>
+    with TemporaryDisclosure {
   late final original = widget.entry?.value ?? Account(issuer: '');
   late final service = TextEditingController(text: original.issuer);
   late final username = TextEditingController(text: original.name);
@@ -24,7 +27,6 @@ class _AccountEditorState() extends State<AccountEditor> {
   late final codes = TextEditingController(
     text: original.recoveryCodes.join('\n'),
   );
-  bool revealPassword = false;
   late bool editCodes = widget.addCodes;
 
   @override
@@ -42,7 +44,7 @@ class _AccountEditorState() extends State<AccountEditor> {
     if (mounted && value != null) {
       setState(() {
         password.text = value;
-        revealPassword = false;
+        conceal();
       });
     }
   }
@@ -178,13 +180,13 @@ class _AccountEditorState() extends State<AccountEditor> {
         Field(
           context.t('Password', '密码'),
           password,
-          obscure: !revealPassword,
+          obscure: !revealed,
           suffix: ActionIcon(
-            revealPassword ? CupertinoIcons.eye_slash : CupertinoIcons.eye,
-            revealPassword
+            revealed ? CupertinoIcons.eye_slash : CupertinoIcons.eye,
+            revealed
                 ? context.t('Hide password', '隐藏密码')
                 : context.t('Show password', '显示密码'),
-            () => setState(() => revealPassword = !revealPassword),
+            toggleDisclosure,
           ),
         ),
         CupertinoButton(
