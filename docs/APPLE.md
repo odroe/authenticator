@@ -54,7 +54,7 @@ flutter test -d macos integration_test/desktop_test.dart
 flutter test test/storage
 ```
 
-The protocol check opens a synthetic Dart database using the actual extension SQLCipher framework. It checks a wrong key, host matching, an RFC 6238 vector, the registration public key and signature verification for two relying-party IDs. Storage tests use simulated replicas. These checks cannot validate Apple provisioning or the CloudKit service.
+The protocol check opens a synthetic Dart database using the actual extension SQLCipher framework. It checks a wrong key, host matching, an RFC 6238 vector, the registration public key and signature verification for two relying-party IDs. It also runs the app's CryptoKit code with ephemeral keys, checking manifest proofs, tampering and the binding of records and deletions to their owner, replica and ID. Storage tests use simulated replicas. These checks cannot validate Apple provisioning or the CloudKit service.
 
 **Before a signed release**, use two test devices and disposable credentials. Check first enrollment and missing iCloud Keychain, two-way offline edits, delete versus edit, relaunch during transfer, Apple Account switching, sign-out, timeouts and recovery after connectivity returns. Verify the password and code picker on matching and unrelated sites. Register and use a passkey against a test relying party, cancel authentication, and remove the key. Review Apple privacy disclosures and obtain an independent security review before recommending the build for sole-copy credentials.
 

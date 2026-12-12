@@ -3,8 +3,35 @@ import CryptoKit
 import Foundation
 import Security
 
-/// Only the opt-in CloudKit replica uses this key. Envelopes are bound to
-/// the private database owner, replica and opaque item ID.
+/// The manifest authenticates the replica. Each encrypted value, including an
+/// empty tombstone, authenticates the owner, replica and opaque record ID.
+struct ReplicaCipher {
+    let owner: String
+    let replica: String
+    let key: SymmetricKey
+
+    private var manifest: Data { Data((owner + replica).utf8) }
+    var proof: Data { Data(HMAC<SHA256>.authenticationCode(for: manifest, using: key)) }
+
+    func recognizes(_ proof: Data) -> Bool {
+        HMAC<SHA256>.isValidAuthenticationCode(proof, authenticating: manifest, using: key)
+    }
+
+    private func context(_ id: String) -> Data { Data("vault/1/\(owner)/\(replica)/\(id)".utf8) }
+
+    func seal(_ body: String, id: String) throws -> Data {
+        let box = try AES.GCM.seal(Data(body.utf8), using: key, authenticating: context(id))
+        guard let data = box.combined else { throw VaultFailure.damaged }
+        return data
+    }
+
+    func open(_ data: Data, id: String) throws -> String {
+        let plain = try AES.GCM.open(AES.GCM.SealedBox(combined: data), using: key, authenticating: context(id))
+        guard let body = String(data: plain, encoding: .utf8) else { throw VaultFailure.damaged }
+        return body
+    }
+}
+
 struct CloudVault {
     let container = CKContainer(identifier: "iCloud.odroe.ootp.authenticator")
     private let zone = CKRecordZone(zoneName: "CredentialsV1")
@@ -59,22 +86,22 @@ struct CloudVault {
             let key = try key(owner: owner, replica: replica, create: true)
             let initial = CKRecord(recordType: "VaultManifest", recordID: id)
             initial["replica"] = replica
-            initial["proof"] = Data(HMAC<SHA256>.authenticationCode(for: Data((owner + replica).utf8), using: key))
+            initial["proof"] = ReplicaCipher(owner: owner, replica: replica, key: key).proof
             try await verifyOwner(owner)
             manifest = try await db.save(initial)
         }
         try await verifyOwner(owner)
         guard let replica = manifest["replica"] as? String else { throw VaultFailure.damaged }
-        _ = try checkedKey(manifest, owner: owner, replica: replica)
+        _ = try verifiedCipher(manifest, owner: owner, replica: replica)
         return ["owner": owner, "replica": replica]
     }
 
-    private func checkedKey(_ record: CKRecord, owner: String, replica: String) throws -> SymmetricKey {
+    private func verifiedCipher(_ record: CKRecord, owner: String, replica: String) throws -> ReplicaCipher {
         let key = try key(owner: owner, replica: replica, create: false)
+        let cipher = ReplicaCipher(owner: owner, replica: replica, key: key)
         guard record["replica"] as? String == replica, let proof = record["proof"] as? Data,
-              HMAC<SHA256>.isValidAuthenticationCode(proof, authenticating: Data((owner + replica).utf8),
-                                                       using: key) else { throw VaultFailure.missingSyncKey }
-        return key
+              cipher.recognizes(proof) else { throw VaultFailure.missingSyncKey }
+        return cipher
     }
 
     private func delta(since cursor: String?) async throws -> (records: [String: CKRecord], cursor: String) {
@@ -107,7 +134,7 @@ struct CloudVault {
                   changes: [[String: String]]) async throws -> [String: Any] {
         try await verifyOwner(expected)
         let manifest = try await db.record(for: CKRecord.ID(recordName: "Manifest", zoneID: zone.zoneID))
-        let key = try checkedKey(manifest, owner: expected, replica: replica)
+        let cipher = try verifiedCipher(manifest, owner: expected, replica: replica)
         let delta = try await delta(since: cursor)
         var records = delta.records
 
@@ -124,15 +151,11 @@ struct CloudVault {
             for (id, result) in try await db.records(for: ids) { records[id.recordName] = try result.get() }
         }
 
-        func context(_ id: String) -> Data { Data("vault/1/\(expected)/\(replica)/\(id)".utf8) }
         var values: [String: String] = [:]
         for (id, record) in records {
             try Task.checkCancellation()
             guard let encrypted = record["sealed"] as? Data else { throw VaultFailure.damaged }
-            let plain = try AES.GCM.open(AES.GCM.SealedBox(combined: encrypted), using: key,
-                                         authenticating: context(id))
-            guard let body = String(data: plain, encoding: .utf8) else { throw VaultFailure.damaged }
-            values[id] = body
+            values[id] = try cipher.open(encrypted, id: id)
         }
         var updates: [CKRecord] = []
         for change in changes {
@@ -144,7 +167,7 @@ struct CloudVault {
             if (records[id]?.recordChangeTag ?? "") != base || values[id] == body { continue }
             let record = records[id] ?? CKRecord(recordType: "VaultItem",
                 recordID: CKRecord.ID(recordName: id, zoneID: zone.zoneID))
-            record["sealed"] = try AES.GCM.seal(Data(body.utf8), using: key, authenticating: context(id)).combined
+            record["sealed"] = try cipher.seal(body, id: id)
             updates.append(record)
             values[id] = body
         }

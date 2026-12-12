@@ -57,6 +57,7 @@ void main() {
       '-framework',
       'Security',
       'apple/SharedVault.swift',
+      'apple/CloudVault.swift',
       'apple/Provider/ReadVault.swift',
       'apple/Provider/WebAuthn.swift',
       'apple/Tests/ProtocolChecks.swift',

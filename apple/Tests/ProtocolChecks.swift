@@ -4,7 +4,34 @@ import Foundation
 /// Standalone checks use only an ephemeral key and the public RFC 6238 secret.
 @main
 struct ProtocolChecks {
+    static func verifyCloudRecords() throws {
+        let key = SymmetricKey(size: .bits256)
+        let cipher = ReplicaCipher(owner: "first", replica: "one", key: key)
+        precondition(cipher.recognizes(cipher.proof))
+        let value = "示例 · mira"
+        let first = try cipher.seal(value, id: "item")
+        let second = try cipher.seal(value, id: "item")
+        let tombstone = try cipher.seal("", id: "item")
+        precondition(first != second)
+        precondition((try? cipher.open(first, id: "item")) == value)
+        precondition((try? cipher.open(tombstone, id: "item")) == "")
+        precondition((try? cipher.open(tombstone, id: "other")) == nil)
+        var corrupted = first
+        corrupted[corrupted.count - 1] ^= 1
+        precondition((try? cipher.open(corrupted, id: "item")) == nil)
+        for foreign in [
+            ReplicaCipher(owner: "other", replica: "one", key: key),
+            ReplicaCipher(owner: "first", replica: "two", key: key),
+            ReplicaCipher(owner: "first", replica: "one", key: SymmetricKey(size: .bits256))
+        ] {
+            precondition(!foreign.recognizes(cipher.proof))
+            precondition((try? foreign.open(first, id: "item")) == nil)
+        }
+        print("Verified replica proofs, record binding, randomized encryption and authenticated tombstones.")
+    }
+
     static func main() throws {
+        try verifyCloudRecords()
         let domain = "example.invalid"
         let key = P256.Signing.PrivateKey()
         let registration = WebAuthn.registration(domain: domain, key: key.publicKey)
