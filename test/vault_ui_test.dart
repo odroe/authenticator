@@ -38,7 +38,12 @@ void main() {
         isTrue,
       );
       await tapText(tester, 'Add recovery codes');
+      await tester.enterText(field('Recovery codes'), 'one\none');
+      await tester.pumpAndSettle();
+      expect(find.text('Remove duplicate recovery codes.'), findsOneWidget);
       await tester.enterText(field('Recovery codes'), 'one\ntwo');
+      await tester.pumpAndSettle();
+      await tapText(tester, 'Done');
       await tapText(tester, 'Save');
       final current = repo.values.single;
       expect(current.password, hasLength(22));
@@ -59,6 +64,17 @@ void main() {
           confirm ? ['two'] : ['one', 'two'],
         );
       }
+      await tapText(tester, 'Mark used');
+      await tapText(tester, 'Mark used');
+      await tapText(tester, 'Add recovery codes');
+      expect(field('Password'), findsNothing);
+      await tester.enterText(field('Recovery codes'), 'reissued-1');
+      await tester.pumpAndSettle();
+      await tapText(tester, 'Save');
+      expect(
+        repo.values.single,
+        current.copyWith(recoveryCodes: ['reissued-1']),
+      );
       await tester.pumpWidget(const SizedBox());
     },
   );

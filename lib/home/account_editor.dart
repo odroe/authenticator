@@ -5,12 +5,10 @@ import '../repository.dart';
 import '../ui/design.dart';
 import '../ui/disclosure.dart';
 import 'generator.dart';
+import 'recovery.dart';
 
-class const AccountEditor({
-  super.key,
-  final AccountEntry? entry,
-  final bool addCodes = false,
-}) extends StatefulWidget {
+class const AccountEditor({super.key, final AccountEntry? entry})
+    extends StatefulWidget {
   @override
   State<AccountEditor> createState() => _AccountEditorState();
 }
@@ -24,14 +22,24 @@ class _AccountEditorState()
   late final website = TextEditingController(text: original.website);
   late final password = TextEditingController(text: original.password);
   late final notes = TextEditingController(text: original.notes);
-  late final codes = TextEditingController(
-    text: original.recoveryCodes.join('\n'),
-  );
-  late bool editCodes = widget.addCodes;
+  late List<String> recovery = original.recoveryCodes;
+
+  Future<void> editCodes() async {
+    final updated = await context.showPage<List<String>>(
+      RecoveryEditor(
+        recovery,
+        label: [
+          service.text.trim(),
+          username.text.trim(),
+        ].where((s) => s.isNotEmpty).join(' · '),
+      ),
+    );
+    if (mounted && updated != null) setState(() => recovery = updated);
+  }
 
   @override
   void dispose() {
-    for (final field in [service, username, website, password, notes, codes]) {
+    for (final field in [service, username, website, password, notes]) {
       field.dispose();
     }
     super.dispose();
@@ -77,18 +85,6 @@ class _AccountEditorState()
         );
       }
       url = uri.toString();
-    }
-    final recovery = editCodes
-        ? codes.text
-              .split('\n')
-              .map((s) => s.trim())
-              .where((s) => s.isNotEmpty)
-              .toList()
-        : original.recoveryCodes;
-    if (recovery.toSet().length != recovery.length) {
-      return context.alert(
-        context.t('Remove duplicate recovery codes.', '请移除重复的恢复码。'),
-      );
     }
     if (password.text.isEmpty &&
         original.otp == null &&
@@ -231,27 +227,19 @@ class _AccountEditorState()
           ),
           const SizedBox(height: 14),
         ],
-        if (editCodes)
-          Field(
-            context.t('Recovery codes', '恢复码'),
-            codes,
-            lines: 4,
-            hint: context.t('One unused code per line', '每行一个未使用的恢复码'),
-          )
-        else
-          Panel(
-            padding: 0,
-            child: OptionRow(
-              CupertinoIcons.doc_text,
-              original.recoveryCodes.isEmpty
-                  ? context.t('Add recovery codes', '添加恢复码')
-                  : context.t(
-                      'Edit ${original.recoveryCodes.length} recovery codes',
-                      '编辑 ${original.recoveryCodes.length} 个恢复码',
-                    ),
-              action: () => setState(() => editCodes = true),
-            ),
+        Panel(
+          padding: 0,
+          child: OptionRow(
+            CupertinoIcons.doc_text,
+            recovery.isEmpty
+                ? context.t('Add recovery codes', '添加恢复码')
+                : context.t(
+                    'Edit ${recovery.length} recovery codes',
+                    '编辑 ${recovery.length} 个恢复码',
+                  ),
+            action: editCodes,
           ),
+        ),
         const SizedBox(height: 14),
         Field(context.t('Notes', '备注'), notes, lines: 3),
         const SizedBox(height: 8),

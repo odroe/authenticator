@@ -4,22 +4,14 @@ import 'package:url_launcher/url_launcher.dart';
 import '../entities/account.dart';
 import '../repository.dart';
 import '../session.dart';
-import '../ui/copy.dart';
+import '../ui/credential_value.dart';
 import '../ui/design.dart';
-import '../ui/disclosure.dart';
 import 'account_editor.dart';
 import 'add.dart';
 import 'passkeys.dart';
+import 'recovery.dart';
 import 'widgets/account.card.dart';
 import 'widgets/code.dart';
-
-Future<void> _failed(BuildContext context) => context.alert(
-  context.t('Could not save changes', '无法保存更改'),
-  context.t(
-    'The account may have changed. Reopen it and try again.',
-    '账号可能已经发生变化，请重新打开后再试。',
-  ),
-);
 
 class const AccountDetails(
   final String accountKey, {
@@ -57,7 +49,7 @@ class const AccountDetails(
         account.copyWith(favorite: !account.favorite),
       );
     } catch (_) {
-      _failed(context);
+      context.saveFailed();
     }
   }
 
@@ -89,7 +81,7 @@ class const AccountDetails(
       AccountScope.read(context)
           .replace(accountKey, account, account.withOtp(null));
     } catch (_) {
-      await _failed(context);
+      await context.saveFailed();
     }
   }
 
@@ -200,15 +192,15 @@ class const AccountDetails(
           child: Column(
             children: [
               if ((account.name ?? '').isNotEmpty)
-                _Value(context.t('Username', '用户名'), account.name!),
+                CredentialValue(context.t('Username', '用户名'), account.name!),
               if (account.password.isNotEmpty)
-                _Value(
+                CredentialValue(
                   context.t('Password', '密码'),
                   account.password,
                   secret: true,
                 ),
               if (account.website.isNotEmpty)
-                _Value(
+                CredentialValue(
                   context.t('Website', '网站'),
                   account.website,
                   action: ActionIcon(
@@ -241,7 +233,7 @@ class const AccountDetails(
               '${account.recoveryCodes.length} remaining',
               '还剩 ${account.recoveryCodes.length} 个',
             ),
-            action: () => context.showPage<void>(_RecoveryPage(accountKey)),
+            action: () => context.showPage<void>(RecoveryPage(accountKey)),
           ),
         ),
       ],
@@ -267,9 +259,7 @@ class const AccountDetails(
               OptionRow(
                 CupertinoIcons.doc_text,
                 context.t('Add recovery codes', '添加恢复码'),
-                action: () => context.showPage<String>(
-                  AccountEditor(entry: entry, addCodes: true),
-                ),
+                action: () => editRecoveryCodes(context, entry),
               ),
             if (account.password.isEmpty)
               OptionRow(
@@ -314,149 +304,5 @@ class const AccountDetails(
         ),
       ),
     );
-  }
-}
-
-/// Disclosure is independent of copying and expires after 20 seconds.
-class const _Value(
-  final String label,
-  final String value, {
-  final bool secret = false,
-  final Widget? action,
-}) extends StatefulWidget {
-  @override
-  State<_Value> createState() => _ValueState();
-}
-
-class _ValueState() extends State<_Value> with TemporaryDisclosure {
-  @override
-  void didUpdateWidget(_Value oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    if (widget.value != oldWidget.value) conceal();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final hidden = widget.secret && !revealed;
-    final contents = Column(
-      crossAxisAlignment: .start,
-      children: [
-        Text(widget.label, style: context.caption),
-        const SizedBox(height: 3),
-        Text(
-          hidden ? '••••••••••' : widget.value,
-          style: context.type(16, weight: .w500),
-          semanticsLabel: hidden ? context.t('Hidden', '已隐藏') : null,
-        ),
-      ],
-    );
-    final controls = Row(
-      mainAxisSize: .min,
-      children: [
-        ?widget.action,
-        if (widget.secret)
-          ActionIcon(
-            hidden ? CupertinoIcons.eye : CupertinoIcons.eye_slash,
-            hidden
-                ? context.t(
-                    'Show ${widget.label.toLowerCase()}',
-                    '显示${widget.label}',
-                  )
-                : context.t(
-                    'Hide ${widget.label.toLowerCase()}',
-                    '隐藏${widget.label}',
-                  ),
-            toggleDisclosure,
-          ),
-        CopyButton(
-          widget.value,
-          context.t('Copy ${widget.label.toLowerCase()}', '复制${widget.label}'),
-        ),
-      ],
-    );
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(10, 9, 4, 9),
-      child: context.large
-          ? Column(crossAxisAlignment: .start, children: [contents, controls])
-          : Row(
-              children: [
-                Expanded(child: contents),
-                controls,
-              ],
-            ),
-    );
-  }
-}
-
-class const _RecoveryPage(final String accountKey) extends StatelessWidget {
-  Future<void> use(BuildContext context, Account expected, int index) async {
-    final confirmed = await context.confirm(
-      title: context.t(
-        'Mark code ${index + 1} as used?',
-        '标记第 ${index + 1} 个恢复码为已使用？',
-      ),
-      detail: context.t(
-        'Only do this after ${expected.title} accepts the code. It will be removed from this vault and synced devices.',
-        '请在 ${expected.title} 接受恢复码后再操作。该码将从密码库和同步设备中移除。',
-      ),
-      action: context.t('Mark used', '标记已使用'),
-      destructive: true,
-    );
-    if (!confirmed || !context.mounted) return;
-    try {
-      final updated = expected.recoveryCodes.toList()..removeAt(index);
-      AccountScope.read(context).replace(
-        accountKey,
-        expected,
-        expected.copyWith(recoveryCodes: updated),
-      );
-    } catch (_) {
-      await _failed(context);
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final account = AccountScope.of(context).get(accountKey);
-    return FormPage(context.t('Recovery codes', '恢复码'), [
-      if (account != null) ...[
-        Heading(account.label),
-        Message(
-          context.t(
-            'Copy a code to sign in once. Mark it used only after a successful sign-in.',
-            '每个恢复码仅可登录一次。请在成功登录后再标记为已使用。',
-          ),
-        ),
-        if (account.recoveryCodes.isEmpty)
-          Message(
-            context.t(
-              'No codes left. Generate new ones at this service.',
-              '已无可用恢复码，请在服务端重新生成。',
-            ),
-          ),
-        for (final (i, code) in account.recoveryCodes.indexed) ...[
-          Panel(
-            padding: 6,
-            child: Column(
-              crossAxisAlignment: .end,
-              children: [
-                _Value(
-                  context.t('Code ${i + 1}', '恢复码 ${i + 1}'),
-                  code,
-                  secret: true,
-                ),
-                CupertinoButton(
-                  onPressed: () => use(context, account, i),
-                  padding: const EdgeInsets.symmetric(horizontal: 12),
-                  child: Text(context.t('Mark used', '标记已使用')),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(height: 10),
-        ],
-      ] else
-        Message(context.t('Account unavailable', '此账号已移除')),
-    ]);
   }
 }

@@ -33,6 +33,14 @@ extension VaultDesign on BuildContext {
   Future<T?> showPage<T>(Widget page) =>
       Navigator.of(this).push<T>(CupertinoPageRoute<T>(builder: (_) => page));
 
+  Future<void> saveFailed() => alert(
+    t('Could not save changes', '无法保存更改'),
+    t(
+      'The account may have changed. Reopen it and try again.',
+      '账号可能已经发生变化，请重新打开后再试。',
+    ),
+  );
+
   Future<bool> confirm({
     required String title,
     required String detail,
