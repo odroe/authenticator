@@ -109,8 +109,30 @@ private struct PickerView: View {
 }
 
 final class CredentialProviderViewController: ASCredentialProviderViewController {
+    // AuthenticationServices prepares the extension before putting it in the
+    // foreground. Starting LocalAuthentication during preparation is rejected.
+    private var prepared: PickerView?
+    private var appeared = false
+
+    #if os(iOS)
+    override func viewDidAppear(_ animated: Bool) {
+        super.viewDidAppear(animated)
+        appeared = true
+        showPicker()
+    }
+    #else
+    override func viewDidAppear() {
+        super.viewDidAppear()
+        appeared = true
+        showPicker()
+    }
+    #endif
+
     private func present(_ choices: @escaping (LAContext) throws -> [Choice]) {
-        let picker = PickerView(load: {
+        #if os(macOS)
+        preferredContentSize = CGSize(width: 440, height: 360)
+        #endif
+        prepared = PickerView(load: {
             guard SharedVault.connected else { throw VaultFailure.unavailable }
             let context = LAContext()
             do {
@@ -123,11 +145,16 @@ final class CredentialProviderViewController: ASCredentialProviderViewController
             try Task.checkCancellation()
             return try choices(context)
         }, cancel: { [weak self] in self?.fail(.userCanceled) })
+        showPicker()
+    }
+
+    private func showPicker() {
+        guard appeared, let picker = prepared else { return }
+        prepared = nil
         #if os(iOS)
         let host = UIHostingController(rootView: picker)
         #else
         let host = NSHostingController(rootView: picker)
-        preferredContentSize = CGSize(width: 440, height: 360)
         #endif
         addChild(host)
         host.view.translatesAutoresizingMaskIntoConstraints = false
