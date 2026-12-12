@@ -59,7 +59,7 @@ class Library._(
     final entries = <AccountEntry>[];
     final passkeys = <Passkey>[];
     final linked = <String>{};
-    final identities = keys.map((p) => p.identity).toSet();
+    final identities = keys.map((p) => p.identity).nonNulls.toSet();
     final linkedIdentities = <LoginIdentity>{};
     var total = 0;
     for (final entry in accounts) {

@@ -146,6 +146,41 @@ void main() {
   );
 
   testWidgets(
+    'selected filter stays visible and wide passkey details follow selection',
+    (tester) async {
+      screen(tester, 340, 720);
+      device.keys = const [
+        Passkey('first', 'a.invalid', 'mira', backup: .file),
+        Passkey('older', 'b.invalid', 'mira'),
+      ];
+      device.verified = true;
+      await tester.runAsync(() => session.start(reason: 'test'));
+      await tester.pumpWidget(Application(session));
+      await tester.pumpAndSettle();
+      final filter = find.text('Passkeys').first;
+      final button = tester.widget<CupertinoButton>(
+        find.ancestor(of: filter, matching: find.byType(CupertinoButton)),
+      );
+      button.onPressed!();
+      await tester.pumpAndSettle();
+      expect(tester.getRect(filter).right, lessThan(340));
+      expect(find.byType(PasskeyRow), findsNWidgets(2));
+      expect(find.text('Setup guide'), findsOneWidget);
+      tester.view.physicalSize = const Size(1040, 720);
+      await tester.pumpAndSettle();
+      expect(
+        tester.widget<PasskeyDetails>(find.byType(PasskeyDetails)).inline,
+        isTrue,
+      );
+      await tapText(tester, 'b.invalid');
+      expect(find.text('Unavailable for AutoFill'), findsOneWidget);
+      expect(find.text('Create linked login'), findsNothing);
+      expect(find.byType(PasskeyRow), findsNWidgets(2));
+      await tester.pumpWidget(const SizedBox());
+    },
+  );
+
+  testWidgets(
     'Mac menu respects navigation and Command-L closes the active editor',
     (tester) async {
       device.verified = true;

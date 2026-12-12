@@ -177,7 +177,41 @@ class const Filters(
   final Section selected,
   final ValueChanged<Section> select, {
   super.key,
-}) extends StatelessWidget {
+}) extends StatefulWidget {
+  @override
+  State<Filters> createState() => _FiltersState();
+}
+
+class _FiltersState() extends State<Filters> {
+  final active = GlobalKey();
+
+  @override
+  void initState() {
+    super.initState();
+    reveal(animate: false);
+  }
+
+  @override
+  void didUpdateWidget(Filters oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.selected != widget.selected) reveal(animate: true);
+  }
+
+  void reveal({required bool animate}) {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final target = active.currentContext;
+      if (target == null) return;
+      Scrollable.of(target, axis: Axis.horizontal).position.ensureVisible(
+        target.findRenderObject()!,
+        alignment: .5,
+        curve: Curves.easeOutCubic,
+        duration: animate && !MediaQuery.disableAnimationsOf(target)
+            ? const Duration(milliseconds: 220)
+            : Duration.zero,
+      );
+    });
+  }
+
   @override
   Widget build(BuildContext context) => SingleChildScrollView(
     scrollDirection: Axis.horizontal,
@@ -189,22 +223,25 @@ class const Filters(
           Padding(
             padding: const EdgeInsets.only(right: 8),
             child: Semantics(
-              selected: selected == section,
+              key: widget.selected == section ? active : null,
+              selected: widget.selected == section,
               child: CupertinoButton(
                 padding: const EdgeInsets.symmetric(
                   horizontal: 13,
                   vertical: 10,
                 ),
                 borderRadius: BorderRadius.circular(22),
-                color: selected == section ? context.tint : context.surface,
-                onPressed: () => select(section),
+                color: widget.selected == section
+                    ? context.tint
+                    : context.surface,
+                onPressed: () => widget.select(section),
                 child: Row(
                   mainAxisSize: .min,
                   children: [
                     Icon(
                       section.icon,
                       size: 17,
-                      color: selected == section
+                      color: widget.selected == section
                           ? context.accent
                           : context.muted,
                     ),
@@ -214,7 +251,7 @@ class const Filters(
                       style: context.type(
                         15,
                         weight: .w600,
-                        color: selected == section
+                        color: widget.selected == section
                             ? context.accent
                             : context.muted,
                       ),

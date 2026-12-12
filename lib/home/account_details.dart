@@ -113,7 +113,10 @@ class const AccountDetails(
         ? account.identity
         : null;
     final linked =
-        session?.passkeys.where((p) => p.identity == identity).toList() ?? [];
+        session?.passkeys
+            .where((p) => identity != null && p.identity == identity)
+            .toList() ??
+        [];
     final actions = Row(
       mainAxisSize: .min,
       children: [
@@ -292,16 +295,6 @@ class const AccountDetails(
     ];
     if (!inline)
       return FormPage(context.t('Account', '账号'), children, trailing: actions);
-    return Align(
-      alignment: Alignment.topCenter,
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 610),
-        child: ListView(
-          key: ValueKey(accountKey),
-          padding: const EdgeInsets.fromLTRB(24, 12, 24, 96),
-          children: children,
-        ),
-      ),
-    );
+    return DetailPane(children);
   }
 }

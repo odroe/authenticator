@@ -292,6 +292,22 @@ class const OptionRow(
   }
 }
 
+class const DetailPane(final List<Widget> children, {super.key})
+    extends StatelessWidget {
+  @override
+  Widget build(BuildContext context) => Align(
+    alignment: Alignment.topCenter,
+    child: ConstrainedBox(
+      constraints: const BoxConstraints(maxWidth: 610),
+      child: ListView(
+        primary: false,
+        padding: const EdgeInsets.fromLTRB(24, 12, 24, 96),
+        children: children,
+      ),
+    ),
+  );
+}
+
 class const FormPage(
   final String title,
   final List<Widget> children, {

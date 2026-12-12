@@ -1,5 +1,6 @@
 import 'package:cupertino_ui/cupertino_ui.dart';
 
+import '../platform/device.dart';
 import '../repository.dart';
 import '../session.dart';
 import '../ui/commands.dart';
@@ -29,7 +30,7 @@ class _HomeScreenState() extends State<HomeScreen> {
   final focus = FocusNode();
   final scroll = ScrollController();
   Section section = .all;
-  String? selected;
+  ({String id, bool isPasskey})? selected;
 
   @override
   void dispose() {
@@ -62,8 +63,7 @@ class _HomeScreenState() extends State<HomeScreen> {
     if (!mounted || key == null) return;
     clear();
     if (key.isNotEmpty) {
-      setState(() => selected = key);
-      if (!split) await context.showPage<void>(AccountDetails(key));
+      open(key);
     }
   }
 
@@ -71,9 +71,18 @@ class _HomeScreenState() extends State<HomeScreen> {
   void open(String key) {
     focus.unfocus();
     if (split) {
-      setState(() => selected = key);
+      setState(() => selected = (id: key, isPasskey: false));
     } else {
       context.showPage<void>(AccountDetails(key));
+    }
+  }
+
+  void openPasskey(Passkey item) {
+    focus.unfocus();
+    if (split) {
+      setState(() => selected = (id: item.id, isPasskey: true));
+    } else {
+      context.showPage<void>(PasskeyDetails(item));
     }
   }
 
@@ -95,11 +104,20 @@ class _HomeScreenState() extends State<HomeScreen> {
     );
     final Library(:entries, :passkeys, :counts, :length) = library;
     final empty = counts[Section.all] == 0 && section == .all && query.isEmpty;
-    final current =
-        selected != null && entries.any((entry) => entry.key == selected)
-        ? selected
+    final selection = selected;
+    final chosenKey = selection != null && selection.isPasskey
+        ? passkeys.where((item) => item.id == selection.id).firstOrNull
+        : null;
+    final current = chosenKey != null
+        ? null
+        : selection != null &&
+              !selection.isPasskey &&
+              entries.any((entry) => entry.key == selection.id)
+        ? selection.id
         : entries.firstOrNull?.key;
-    final detail = split && current != null;
+    final currentKey =
+        chosenKey ?? (current == null ? passkeys.firstOrNull : null);
+    final detail = split && length != 0;
     final canReorder = repo.length > 1 && query.isEmpty && section == .all;
     final showSearch = !empty && (counts[Section.all]! > 0 || query.isNotEmpty);
     void lock() {
@@ -221,9 +239,8 @@ class _HomeScreenState() extends State<HomeScreen> {
                     onSubmitted: (_) {
                       if (current != null) {
                         open(current);
-                      } else if (passkeys.isNotEmpty) {
-                        focus.unfocus();
-                        context.showPage<void>(PasskeyDetails(passkeys.first));
+                      } else if (currentKey != null) {
+                        openPasskey(currentKey);
                       }
                     },
                   ),
@@ -265,11 +282,12 @@ class _HomeScreenState() extends State<HomeScreen> {
         if (empty)
           _EmptyArea(child: Welcome(() => add(), () => add(.camera)))
         else ...[
-          if (section == .passkeys)
+          if (section == .passkeys && query.isEmpty)
             SliverToBoxAdapter(
               child: Padding(
                 padding: const EdgeInsets.all(16),
                 child: Column(
+                  crossAxisAlignment: .stretch,
                   children: [
                     if (session?.passkeyError == true)
                       CupertinoButton(
@@ -278,7 +296,7 @@ class _HomeScreenState() extends State<HomeScreen> {
                           context.t('Retry loading passkeys', '重试加载通行密钥'),
                         ),
                       ),
-                    const PasskeyGuide(),
+                    PasskeyGuide(compact: passkeys.isNotEmpty),
                   ],
                 ),
               ),
@@ -355,11 +373,18 @@ class _HomeScreenState() extends State<HomeScreen> {
               sliver: SliverList.builder(
                 itemCount: length,
                 itemBuilder: (context, index) {
-                  if (index >= entries.length)
+                  if (index >= entries.length) {
+                    final item = passkeys[index - entries.length];
                     return Padding(
+                      key: ValueKey(item.id),
                       padding: const EdgeInsets.only(bottom: 10),
-                      child: PasskeyRow(passkeys[index - entries.length]),
+                      child: PasskeyRow(
+                        item,
+                        selected: detail && currentKey == item,
+                        open: () => openPasskey(item),
+                      ),
                     );
+                  }
                   final entry = entries[index];
                   return Padding(
                     key: ValueKey(entry.key),
@@ -451,11 +476,17 @@ class _HomeScreenState() extends State<HomeScreen> {
                         ),
                       ),
                       Expanded(
-                        child: AccountDetails(
-                          current,
-                          inline: true,
-                          key: ValueKey(current),
-                        ),
+                        child: currentKey != null
+                            ? PasskeyDetails(
+                                currentKey,
+                                inline: true,
+                                key: ValueKey(currentKey.id),
+                              )
+                            : AccountDetails(
+                                current!,
+                                inline: true,
+                                key: ValueKey(current),
+                              ),
                       ),
                     ] else
                       Expanded(child: list),

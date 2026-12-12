@@ -10,7 +10,8 @@ import '../ui/design.dart';
 import 'account_details.dart';
 import 'account_editor.dart';
 
-class const PasskeyGuide({super.key}) extends StatelessWidget {
+class const PasskeyGuide({super.key, final bool compact = false})
+    extends StatelessWidget {
   Future<void> restore(BuildContext context) async {
     final session = SessionScope.maybeOf(context)!;
     try {
@@ -34,6 +35,35 @@ class const PasskeyGuide({super.key}) extends StatelessWidget {
     final session = SessionScope.maybeOf(context);
     final connected = session?.appleServices == true;
     final available = session?.supportsPasskeys == true;
+    if (compact && available) {
+      return Panel(
+        padding: 0,
+        child: Wrap(
+          alignment: WrapAlignment.spaceEvenly,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          children: [
+            CupertinoButton(
+              padding: const EdgeInsets.symmetric(horizontal: 8),
+              onPressed: () => restore(context),
+              child: Text(
+                context.t('Restore from file', '从文件恢复'),
+                style: context.type(15, color: context.accent),
+              ),
+            ),
+            CupertinoButton(
+              padding: const EdgeInsets.symmetric(horizontal: 8),
+              onPressed: () => context.showPage<void>(
+                FormPage(context.t('Passkeys', '通行密钥'), [const PasskeyGuide()]),
+              ),
+              child: Text(
+                context.t('Setup guide', '设置指南'),
+                style: context.type(15, color: context.accent),
+              ),
+            ),
+          ],
+        ),
+      );
+    }
     return Panel(
       child: Column(
         crossAxisAlignment: .start,
@@ -107,22 +137,32 @@ class const PasskeyGuide({super.key}) extends StatelessWidget {
   }
 }
 
-class const PasskeyRow(final Passkey item, {super.key, final String? origin})
-    extends StatelessWidget {
+class const PasskeyRow(
+  final Passkey item, {
+  super.key,
+  final String? origin,
+  final bool selected = false,
+  final VoidCallback? open,
+}) extends StatelessWidget {
   @override
-  Widget build(BuildContext context) => Panel(
-    padding: 0,
-    child: OptionRow(
-      CupertinoIcons.person_crop_circle_badge_checkmark,
-      item.domain,
-      subtitle: item.backup == .legacy
-          ? context.t(
-              '${item.username} · Unavailable',
-              '${item.username} · 不可用',
-            )
-          : item.username,
-      action: () =>
-          context.showPage<void>(PasskeyDetails(item, origin: origin)),
+  Widget build(BuildContext context) => Semantics(
+    selected: selected,
+    child: Panel(
+      color: selected ? context.tint : null,
+      padding: 0,
+      child: OptionRow(
+        CupertinoIcons.person_crop_circle_badge_checkmark,
+        item.domain,
+        subtitle: item.backup == .legacy
+            ? context.t(
+                '${item.username} · Unavailable',
+                '${item.username} · 不可用',
+              )
+            : item.username,
+        action:
+            open ??
+            () => context.showPage<void>(PasskeyDetails(item, origin: origin)),
+      ),
     ),
   );
 }
@@ -131,6 +171,7 @@ class const PasskeyDetails(
   final Passkey item, {
   super.key,
   final String? origin,
+  final bool inline = false,
 }) extends StatelessWidget {
   Future<void> remove(BuildContext context) async {
     final session = SessionScope.maybeOf(context)!;
@@ -146,7 +187,7 @@ class const PasskeyDetails(
     if (!confirmed || !context.mounted) return;
     try {
       await session.deletePasskey(item);
-      if (context.mounted) Navigator.pop(context);
+      if (!inline && context.mounted) Navigator.pop(context);
     } catch (_) {
       if (context.mounted)
         await context.alert(context.t('Passkey was not deleted.', '未删除通行密钥。'));
@@ -165,10 +206,12 @@ class const PasskeyDetails(
       ]);
     }
     final identity = item.identity;
-    final linked = AccountScope.of(context).entries
-        .where((entry) => entry.value.identity == identity)
-        .toList();
-    return FormPage(title, [
+    final linked = identity == null
+        ? const <AccountEntry>[]
+        : AccountScope.of(context).entries
+              .where((entry) => entry.value.identity == identity)
+              .toList();
+    final children = <Widget>[
       const SizedBox(height: 18),
       Icon(
         CupertinoIcons.person_crop_circle_badge_checkmark,
@@ -206,40 +249,43 @@ class const PasskeyDetails(
                 '请在网站核对注册状态。如果网站未完成注册，先移除此项再重新创建。',
               ),
       ),
-      Heading(context.t('Linked logins', '关联登录账号')),
-      Panel(
-        padding: 0,
-        child: Column(
-          children: [
-            if (linked.isEmpty)
-              OptionRow(
-                CupertinoIcons.plus_circle,
-                context.t('Create linked login', '创建关联登录账号'),
-                subtitle: context.t(
-                  'Add a password, codes or notes for this account.',
-                  '为此账号补充密码、验证码或备注。',
+      if (identity != null) ...[
+        Heading(context.t('Linked logins', '关联登录账号')),
+        Panel(
+          padding: 0,
+          child: Column(
+            children: [
+              if (linked.isEmpty)
+                OptionRow(
+                  CupertinoIcons.plus_circle,
+                  context.t('Create linked login', '创建关联登录账号'),
+                  subtitle: context.t(
+                    'Add a password, codes or notes for this account.',
+                    '为此账号补充密码、验证码或备注。',
+                  ),
+                  action: () => context.showPage<String>(
+                    AccountEditor(identity: identity),
+                  ),
                 ),
-                action: () =>
-                    context.showPage<String>(AccountEditor(identity: identity)),
-              ),
-            for (final entry in linked)
-              OptionRow(
-                CupertinoIcons.lock,
-                entry.value.title,
-                subtitle: entry.value.subtitle,
-                action: entry.key == origin
-                    ? () => Navigator.pop(context)
-                    : () => context.showPage<void>(AccountDetails(entry.key)),
-              ),
-          ],
+              for (final entry in linked)
+                OptionRow(
+                  CupertinoIcons.lock,
+                  entry.value.title,
+                  subtitle: entry.value.subtitle,
+                  action: entry.key == origin
+                      ? () => Navigator.pop(context)
+                      : () => context.showPage<void>(AccountDetails(entry.key)),
+                ),
+            ],
+          ),
         ),
-      ),
-      Message(
-        context.t(
-          'A login with this website and username shows the passkey alongside your other credentials. Keep another sign-in method before changing devices.',
-          '网站和用户名相同的登录账号会一并显示此通行密钥。更换设备前，请保留其他登录方式。',
+        Message(
+          context.t(
+            'A login with this website and username shows the passkey alongside your other credentials. Keep another sign-in method before changing devices.',
+            '网站和用户名相同的登录账号会一并显示此通行密钥。更换设备前，请保留其他登录方式。',
+          ),
         ),
-      ),
+      ],
       CupertinoButton(
         onPressed: () => remove(context),
         child: Text(
@@ -247,7 +293,8 @@ class const PasskeyDetails(
           style: context.type(16, color: context.danger),
         ),
       ),
-    ]);
+    ];
+    return inline ? DetailPane(children) : FormPage(title, children);
   }
 }
 

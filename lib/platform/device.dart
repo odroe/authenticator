@@ -18,7 +18,11 @@ enum LockAfter(final Duration? delay) {
   fifteenMinutes(Duration(minutes: 15)),
 }
 
-enum PasskeyBackup() { legacy, file, iCloud }
+enum PasskeyBackup() {
+  legacy,
+  file,
+  iCloud,
+}
 
 class const Passkey(
   final String id,
@@ -26,8 +30,9 @@ class const Passkey(
   final String username, {
   final PasskeyBackup backup = .legacy,
 }) {
-  LoginIdentity get identity =>
-      (domain: domain.toLowerCase(), username: username);
+  LoginIdentity? get identity => backup == .legacy
+      ? null
+      : (domain: domain.toLowerCase(), username: username);
 
   factory fromMap(Map data) => Passkey(
     data['id'] as String,
@@ -168,7 +173,15 @@ class Device._(
   Future<List<Passkey>> passkeys() async {
     if (!appleServices) return const [];
     final data = await vaultPlatform.invokeListMethod<Map>('passkeys');
-    return data!.map(Passkey.fromMap).toList();
+    return data!.map(Passkey.fromMap).toList()..sort((a, b) {
+      if ((a.backup == .legacy) != (b.backup == .legacy)) {
+        return a.backup == .legacy ? 1 : -1;
+      }
+      final site = a.domain.compareTo(b.domain);
+      if (site != 0) return site;
+      final user = a.username.compareTo(b.username);
+      return user == 0 ? a.id.compareTo(b.id) : user;
+    });
   }
 
   @override
