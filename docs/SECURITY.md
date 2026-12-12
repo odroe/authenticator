@@ -42,7 +42,9 @@ Deleting an account commits immediately. Only the most recent deletion can be un
 
 Sync is opt-in on each supported Apple device. It copies passwords, usernames, websites, notes, favorites, recovery codes, TOTP and Steam Guard settings. App lock, sort order and passkeys stay local. **An entire login containing HOTP stays local** to avoid two devices advancing the same counter offline. Converting a synced entry to HOTP removes the previous cloud copy. Removing HOTP makes the remaining login eligible again.
 
-The app compares independent random IDs, never display names. Separate additions can have identical labels. A local deletion becomes an encrypted tombstone for a previously shared ID. A missing record does not imply deletion. Offline edits remain queued in the encrypted database. On a concurrent edit or edit versus delete, review both versions in **Settings → iCloud sync**. Choosing a version replaces all fields of the other version. Confirm any remaining recovery codes with the service.
+The app compares independent random IDs, never display names. Separate additions can have identical labels. A local deletion becomes an encrypted tombstone for a previously shared ID. A missing record does not imply deletion. Offline edits remain queued in the encrypted database.
+
+For simultaneous edits or an edit versus deletion, open **Settings → iCloud sync → Compare versions**. Passwords, notes and recovery codes are masked until individually revealed. Compare changed verification methods using their live codes. Choosing a version replaces all fields of the other version. Confirm any remaining recovery codes with the service.
 
 The original Apple Account and the [synchronizable Keychain item](https://developer.apple.com/documentation/security/ksecattrsynchronizable) are both needed. If either is missing, local use continues and sync stops making progress. Sign back into the original account and check iCloud Keychain on a trusted device. Disabling sync retains both local and cloud copies. It does not revoke a key already obtained by another device.
 

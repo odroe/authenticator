@@ -1,9 +1,8 @@
 import 'package:cupertino_ui/cupertino_ui.dart';
 
-import '../entities/account.dart';
 import '../platform/sync.dart';
-import '../storage/account_store.dart';
 import '../ui/design.dart';
+import 'widgets/conflict.dart';
 
 String syncStatus(BuildContext context, VaultSync sync) {
   if (sync.busy) return context.t('Syncing…', '正在同步…');
@@ -101,7 +100,7 @@ class const SyncPage(final VaultSync sync, {super.key})
         if (sync.conflicts.isNotEmpty) ...[
           Heading(context.t('Resolve conflicts', '解决冲突')),
           for (final conflict in sync.conflicts) ...[
-            _Conflict(sync, conflict),
+            ConflictCard(sync, conflict, key: ObjectKey(conflict)),
             const SizedBox(height: 12),
           ],
         ],
@@ -121,106 +120,4 @@ class const SyncPage(final VaultSync sync, {super.key})
       ]);
     },
   );
-}
-
-class const _Conflict(final VaultSync sync, final SyncConflict conflict)
-    extends StatelessWidget {
-  Future<void> choose(BuildContext context, bool local) async {
-    final action = local
-        ? context.t('Keep this device', '保留本机版本')
-        : context.t('Keep iCloud', '保留 iCloud 版本');
-    final counter = conflict.local?.otp?.type == .HOTP;
-    final deleting = local ? conflict.local == null : conflict.incoming == null;
-    final accepted = await context.confirm(
-      title: action,
-      detail: counter
-          ? local
-                ? context.t(
-                    'This HOTP login will remain on this device only. Its iCloud version will be deleted.',
-                    '此 HOTP 账号将仅保留在此设备，iCloud 中的版本会被删除。',
-                  )
-                : context.t(
-                    'This replaces the local HOTP secret and counter. Check another way to sign in first.',
-                    '本机的 HOTP 密钥和计数器将被移除，请先确认其他登录方式可用。',
-                  )
-          : deleting
-          ? context.t(
-              'The selected version is a deletion. This removes the other copy.',
-              '选中的版本已删除，这会移除另一份记录。',
-            )
-          : context.t(
-              'The other version will be replaced, including its password and recovery codes.',
-              '另一版本及其密码和恢复码将被替换。',
-            ),
-      action: action,
-      destructive: true,
-    );
-    if (!context.mounted || !accepted) return;
-    try {
-      sync.resolve(conflict, keepLocal: local);
-    } catch (_) {
-      await context.alert(
-        context.t(
-          'The versions changed. Sync again before choosing.',
-          '版本已更改，请同步后重新选择。',
-        ),
-      );
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    String describe(Account? item) => item == null
-        ? context.t('Deleted', '已删除')
-        : [
-            item.label,
-            if (item.otp != null) item.otp!.kind,
-            context.t(
-              '${item.recoveryCodes.length} recovery codes',
-              '${item.recoveryCodes.length} 个恢复码',
-            ),
-          ].join(' · ');
-    final a = conflict.local;
-    final b = conflict.incoming;
-    final differences = [
-      if (a?.password != b?.password) context.t('Password', '密码'),
-      if (a?.otp != b?.otp) context.t('Verification code', '验证码'),
-      if (a?.website != b?.website) context.t('Website', '网站'),
-      if (a?.notes != b?.notes) context.t('Notes', '备注'),
-      if (a?.favorite != b?.favorite) context.t('Favorite', '收藏'),
-      if (a?.recoveryCodes.join('\n') != b?.recoveryCodes.join('\n'))
-        context.t('Recovery codes', '恢复码'),
-    ];
-    return Panel(
-      child: Column(
-        crossAxisAlignment: .stretch,
-        children: [
-          Text(context.t('This device', '本机'), style: context.caption),
-          Text(describe(a), style: context.type(16, weight: .w600)),
-          const SizedBox(height: 14),
-          Text('iCloud', style: context.caption),
-          Text(describe(b), style: context.type(16, weight: .w600)),
-          if (differences.isNotEmpty)
-            Message(
-              context.t(
-                'Different fields — ${differences.join(', ')}',
-                '差异项 · ${differences.join('、')}',
-              ),
-            ),
-          Wrap(
-            children: [
-              CupertinoButton(
-                onPressed: sync.busy ? null : () => choose(context, true),
-                child: Text(context.t('Keep this device', '保留本机版本')),
-              ),
-              CupertinoButton(
-                onPressed: sync.busy ? null : () => choose(context, false),
-                child: Text(context.t('Keep iCloud', '保留 iCloud 版本')),
-              ),
-            ],
-          ),
-        ],
-      ),
-    );
-  }
 }

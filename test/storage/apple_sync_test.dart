@@ -1,7 +1,11 @@
 import 'dart:async';
 
+import 'package:authenticator/home/sync_page.dart';
 import 'package:authenticator/platform/device.dart';
 import 'package:authenticator/platform/sync.dart';
+import 'package:authenticator/storage/account_codec.dart';
+import 'package:authenticator/storage/account_store.dart';
+import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -12,6 +16,59 @@ void main() {
   final messenger =
       TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
   tearDown(() => messenger.setMockMethodCallHandler(vaultPlatform, null));
+
+  testWidgets(
+    'compare a conflict privately before accepting the cloud version',
+    (tester) async {
+      screen(tester, 360, 780);
+      final repo = memoryRepository();
+      final sync = VaultSync(repo, AppleCloud())..start();
+      addTearDown(sync.dispose);
+      final local = fixtureAccount('Cedar')
+          .copyWith(password: 'local draft', recoveryCodes: ['local code']);
+      final remote = local.copyWith(
+        password: 'remote draft',
+        recoveryCodes: ['remote code'],
+      );
+      final key = repo.add(local);
+      final id = repo.store.pendingRecords.keys.single;
+      messenger.setMockMethodCallHandler(
+        vaultPlatform,
+        (call) async => switch (call.method) {
+          'enroll' => {'owner': 'test', 'replica': 'test'},
+          'sync' => {
+            'cursor': 'step',
+            'records': [
+              {'id': id, 'revision': 'another', 'body': encodeAccount(remote)},
+            ],
+          },
+          _ => throw MissingPluginException(),
+        },
+      );
+      await sync.run(enable: true);
+      await tester.pumpWidget(testApp(repo, SyncPage(sync)));
+      await tapText(tester, 'Compare versions');
+      expect(find.text('local draft'), findsNothing);
+      expect(find.text('remote draft'), findsNothing);
+      expect(find.text('remote code'), findsNothing);
+      final reveal = find.bySemanticsLabel('Show icloud password');
+      await tester.ensureVisible(reveal);
+      await tester.pumpAndSettle();
+      await tester.tap(reveal);
+      await tester.pumpAndSettle();
+      expect(find.text('remote draft'), findsOneWidget);
+      expect(find.text('local draft'), findsNothing);
+      await tapText(tester, 'Keep iCloud');
+      expect(repo.get(key), local);
+      await tapText(tester, 'Keep iCloud');
+      expect(repo.get(key), remote);
+      expect(repo.items, repo.store.accounts);
+      expect(sync.conflicts, isEmpty);
+      expect(sync.pending, 0);
+      await tester.pumpWidget(const SizedBox());
+      sync.disable();
+    },
+  );
 
   test('failed enrollment, interrupted exchange and account change never move the cursor or discard local edits', () async {
     final repo = memoryRepository();
