@@ -7,6 +7,7 @@ import 'package:protobuf/protobuf.dart';
 
 import '../entities/account.dart';
 import '../entities/parse_account.dart';
+import '../entities/setup_issue.dart';
 
 /// A single bounded Google Authenticator migration QR fragment.
 /// The format is an unofficial compatibility schema, not a Google API.
@@ -36,12 +37,12 @@ class MigrationBatch() {
   bool add(MigrationFragment fragment) {
     if (_id != null &&
         (_id != fragment.batchId || _size != fragment.batchSize)) {
-      throw const FormatException('This QR belongs to a different batch.');
+      throw SetupIssue.batch;
     }
     final previous = _fragments[fragment.batchIndex];
     if (previous != null) {
       if (!_sameBytes(previous._payload, fragment._payload)) {
-        throw const FormatException('Conflicting batch fragment.');
+        throw SetupIssue.batch;
       }
       return false;
     }
@@ -50,7 +51,7 @@ class MigrationBatch() {
       (sum, f) => sum + f.accounts.length,
     );
     if (total + fragment.accounts.length > _maxAccounts) {
-      throw const FormatException('Too many accounts in batch.');
+      throw SetupIssue.tooMany;
     }
     _id = fragment.batchId;
     _size = fragment.batchSize;
@@ -83,7 +84,7 @@ bool _sameBytes(List<int> a, List<int> b) {
 MigrationFragment parseGoogleMigration(String value) {
   if (value.length > _maxEncodedLength ||
       RegExp(r'%(?![0-9a-fA-F]{2})').hasMatch(value)) {
-    throw const FormatException('Invalid or oversized migration URI.');
+    throw SetupIssue.migration;
   }
   try {
     final uri = Uri.parse(value);
@@ -95,21 +96,19 @@ MigrationFragment parseGoogleMigration(String value) {
         uri.userInfo.isNotEmpty ||
         uri.queryParametersAll['data']?.length != 1 ||
         uri.queryParametersAll.length != 1) {
-      throw const FormatException('Invalid migration URI.');
+      throw SetupIssue.migration;
     }
     // A literal plus in an unescaped QR query is interpreted as a space by Uri.
     final encoded = uri.queryParameters['data']!.replaceAll(' ', '+');
     final bytes = base64.decode(base64.normalize(encoded));
     if (bytes.isEmpty || bytes.length > _maxEncodedLength) {
-      throw const FormatException('Invalid migration payload size.');
+      throw SetupIssue.migration;
     }
     return _readFragment(bytes);
-  } on FormatException catch (e) {
-    if (e.source == null && !e.message.startsWith('Invalid character')) rethrow;
-    throw const FormatException('Invalid migration encoding.');
+  } on SetupIssue {
+    rethrow;
   } catch (_) {
-    // Never expose URI, protobuf payload, or encoded secret in diagnostics.
-    throw const FormatException('Invalid migration payload.');
+    throw SetupIssue.migration;
   }
 }
 
@@ -129,11 +128,10 @@ MigrationFragment _readFragment(Uint8List bytes) {
     final field = tag >> 3, wire = tag & 7;
     if (field == 1) {
       if (wire != 2 || accounts.length >= _maxAccounts)
-        throw const FormatException('Invalid account list.');
+        throw SetupIssue.migration;
       accounts.add(_readAccount(reader.readBytes()));
     } else if (field >= 2 && field <= 5) {
-      if (wire != 0 || !seen.add(field))
-        throw const FormatException('Invalid batch metadata.');
+      if (wire != 0 || !seen.add(field)) throw SetupIssue.migration;
       final value = reader.readInt32();
       switch (field) {
         case 2:
@@ -149,15 +147,14 @@ MigrationFragment _readFragment(Uint8List bytes) {
       _skipUnknown(reader, tag, wire);
     }
   }
-  if (version != 1)
-    throw const FormatException('Unsupported migration version.');
+  if (version != 1) throw SetupIssue.unsupported;
   if (size == null ||
       size < 1 ||
       size > _maxFragments ||
       index < 0 ||
       index >= size ||
       accounts.isEmpty) {
-    throw const FormatException('Invalid batch metadata.');
+    throw SetupIssue.migration;
   }
   return MigrationFragment(
     id,
@@ -170,7 +167,7 @@ MigrationFragment _readFragment(Uint8List bytes) {
 
 void _skipUnknown(CodedBufferReader reader, int tag, int wire) {
   if (wire == 3 || wire == 4 || !reader.skipField(tag)) {
-    throw const FormatException('Unsupported protobuf field.');
+    throw SetupIssue.unsupported;
   }
 }
 
@@ -189,10 +186,9 @@ Account _readAccount(Uint8List bytes) {
     final tag = reader.readTag();
     final field = tag >> 3, wire = tag & 7;
     if (field >= 1 && field <= 7) {
-      if (!seen.add(field))
-        throw const FormatException('Repeated account field.');
+      if (!seen.add(field)) throw SetupIssue.migration;
       if (field <= 3) {
-        if (wire != 2) throw const FormatException('Invalid account field.');
+        if (wire != 2) throw SetupIssue.migration;
         switch (field) {
           case 1:
             secret = reader.readBytes();
@@ -202,7 +198,7 @@ Account _readAccount(Uint8List bytes) {
             issuer = utf8.decode(reader.readBytes());
         }
       } else {
-        if (wire != 0) throw const FormatException('Invalid account field.');
+        if (wire != 0) throw SetupIssue.migration;
         switch (field) {
           case 4:
             algorithm = reader.readEnum();
@@ -223,27 +219,27 @@ Account _readAccount(Uint8List bytes) {
       secret.length > 256 ||
       name == null ||
       name.isEmpty) {
-    throw const FormatException('Missing account name or secret.');
+    throw SetupIssue.migration;
   }
   final hash = switch (algorithm) {
     1 => 'SHA1',
     2 => 'SHA256',
     3 => 'SHA512',
-    _ => throw const FormatException('Unsupported migration algorithm.'),
+    _ => throw SetupIssue.unsupported,
   };
   final width = switch (digits) {
     1 => '6',
     2 => '8',
-    _ => throw const FormatException('Unsupported migration digit count.'),
+    _ => throw SetupIssue.unsupported,
   };
   final kind = switch (type) {
     1 => AccountType.HOTP,
     2 => AccountType.TOTP,
-    _ => throw const FormatException('Unsupported migration account type.'),
+    _ => throw SetupIssue.unsupported,
   };
   if (kind == .HOTP &&
       (counter < BigInt.zero || counter > BigInt.from(Hotp.maxCounter))) {
-    throw const FormatException('Invalid HOTP counter.');
+    throw SetupIssue.counter;
   }
   // The Google label often contains an issuer prefix; only strip a matching one.
   final service = issuer ?? '';

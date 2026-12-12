@@ -2,6 +2,7 @@ import 'package:cupertino_ui/cupertino_ui.dart';
 
 import '../entities/account.dart';
 import '../entities/parse_account.dart';
+import '../entities/setup_issue.dart';
 import '../import/google_migration.dart';
 import '../repository.dart';
 import '../session.dart';
@@ -87,11 +88,11 @@ class _AddPageState() extends State<AddPage> {
       }
       final key = await reviewSetup(context, setup, target: widget.target);
       if (mounted && key != null) Navigator.pop(context, key);
-    } on FormatException catch (e) {
+    } on SetupIssue catch (e) {
       if (mounted)
         await context.alert(
           context.t('Check the setup code', '请检查设置码'),
-          e.message,
+          context.t(e.message, e.chinese),
         );
     } catch (_) {
       if (mounted)

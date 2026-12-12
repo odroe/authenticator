@@ -1,8 +1,7 @@
-import 'dart:io';
-
 import 'package:cupertino_ui/cupertino_ui.dart';
 
 import '../entities/account.dart';
+import '../entities/setup_issue.dart';
 import '../import/google_migration.dart';
 import '../repository.dart';
 import '../ui/design.dart';
@@ -62,8 +61,8 @@ class _GoogleImportScreenState() extends State<GoogleImportScreen> {
       if (!mounted || result == null) return;
       if (!accept(parseGoogleMigration(result)))
         error = context.t('This QR code has already been scanned.', '该二维码已扫描。');
-    } on FormatException catch (e) {
-      if (mounted) error = e.message;
+    } on SetupIssue catch (e) {
+      if (mounted) error = context.t(e.message, e.chinese);
     } catch (_) {
       if (mounted)
         error = context.t('Could not read a single QR code.', '未能识别唯一的二维码。');
@@ -113,11 +112,10 @@ class _GoogleImportScreenState() extends State<GoogleImportScreen> {
           context.t('Scan next QR code', '扫描下一个二维码'),
           busy ? null : () => scanNext(.camera),
         ),
-        if (!Platform.isAndroid)
-          CupertinoButton(
-            onPressed: busy ? null : () => scanNext(.image),
-            child: Text(context.t('Choose image', '选择图片')),
-          ),
+        CupertinoButton(
+          onPressed: busy ? null : () => scanNext(.image),
+          child: Text(context.t('Choose image', '选择图片')),
+        ),
         CupertinoButton(
           onPressed: busy ? null : () => scanNext(.link),
           child: Text(context.t('Paste setup link', '粘贴设置链接')),

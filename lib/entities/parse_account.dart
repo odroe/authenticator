@@ -4,6 +4,7 @@ import 'package:base32/base32.dart';
 import 'package:hotp/hotp.dart';
 
 import 'account.dart';
+import 'setup_issue.dart';
 
 const maxProvisioningLength = 8192;
 const maxSecretLength = 4096;
@@ -13,14 +14,14 @@ int get maxPeriod => identical(1, 1.0) ? 9007199254 : 9223372036854;
 String steamSecretFromBase64(String value) {
   if (value.length > 344 ||
       !RegExp(r'^[A-Za-z0-9+/]+={0,2}$').hasMatch(value)) {
-    throw const FormatException('Invalid Steam shared secret.');
+    throw SetupIssue.steam;
   }
   try {
     final bytes = base64.decode(base64.normalize(value));
     if (bytes.isEmpty || bytes.length > 256) throw const FormatException();
     return base32.encode(bytes);
   } on FormatException {
-    throw const FormatException('Invalid Steam shared secret.');
+    throw SetupIssue.steam;
   }
 }
 
@@ -33,26 +34,24 @@ Account parseAccount(String value) => parseProvisioning(value).account;
 
 Provisioning parseProvisioning(String value) {
   if (value.length > maxProvisioningLength) {
-    throw const FormatException('Provisioning input is too long.');
+    throw SetupIssue.length;
   }
   if (RegExp(r'%(?![0-9a-fA-F]{2})').hasMatch(value)) {
-    throw const FormatException('Malformed URI escape.');
+    throw SetupIssue.link;
   }
   try {
     final uri = Uri.parse(value);
     if (uri.scheme == 'phonefactor' ||
         uri.scheme == 'msauth' ||
         uri.scheme == 'otpauth' && uri.host == 'provision') {
-      throw const FormatException(
-        'This QR activates Microsoft Authenticator. Choose “Set up a different authenticator app” in Security info, or ask your administrator to enable software OATH.',
-      );
+      throw SetupIssue.activation;
     }
     if (uri.scheme != 'otpauth' ||
         !{'totp', 'hotp'}.contains(uri.host) ||
         uri.userInfo.isNotEmpty ||
         uri.hasPort ||
         uri.hasFragment) {
-      throw const FormatException('Use an otpauth TOTP or HOTP URI.');
+      throw SetupIssue.link;
     }
     final params = uri.queryParametersAll;
     for (final key in [
@@ -64,22 +63,21 @@ Provisioning parseProvisioning(String value) {
       'counter',
     ]) {
       if ((params[key]?.length ?? 0) > 1) {
-        throw FormatException('Repeated $key parameter.');
+        throw SetupIssue.repeated;
       }
     }
     final query = uri.queryParameters;
     final label = Uri.decodeComponent(uri.path.replaceFirst(RegExp(r'^/'), ''));
-    if (label.isEmpty)
-      throw const FormatException('An account label is required.');
+    if (label.isEmpty) throw SetupIssue.label;
     final colon = label.indexOf(':');
     final labelIssuer = colon < 0 ? null : label.substring(0, colon);
     final issuer = query['issuer'] ?? labelIssuer ?? label;
     final name = colon < 0 ? label : label.substring(colon + 1);
     if (uri.host == 'totp' && query.containsKey('counter')) {
-      throw const FormatException('TOTP does not use a counter parameter.');
+      throw SetupIssue.unexpectedCounter;
     }
     if (uri.host == 'hotp' && query.containsKey('period')) {
-      throw const FormatException('HOTP does not use a period parameter.');
+      throw SetupIssue.unexpectedPeriod;
     }
     return Provisioning(
       accountFromFields(
@@ -94,20 +92,20 @@ Provisioning parseProvisioning(String value) {
       ),
       labelIssuer: labelIssuer,
     );
-  } on FormatException catch (error) {
-    // Parser-provided error sources can contain the provisioning secret.
-    if (error.source == null && !error.message.startsWith('Invalid')) rethrow;
-    throw const FormatException('Malformed provisioning URI or Base32 secret.');
+  } on SetupIssue {
+    rethrow;
+  } on FormatException {
+    throw SetupIssue.link;
   }
 }
 
-int _decimal(String value, String field, int maximum, {int minimum = 0}) {
+int _decimal(String value, SetupIssue field, int maximum, {int minimum = 0}) {
   if (value.length > 20 || !RegExp(r'^[0-9]+$').hasMatch(value)) {
-    throw FormatException('$field must be a whole decimal number.');
+    throw field;
   }
   final number = BigInt.parse(value);
   if (number < BigInt.from(minimum) || number > BigInt.from(maximum)) {
-    throw FormatException('$field must be between $minimum and $maximum.');
+    throw field;
   }
   return number.toInt();
 }
@@ -128,24 +126,24 @@ Account accountFromFields({
       (name?.length ?? 0) > 1024 ||
       secret.length > maxSecretLength ||
       algorithm.length > 16) {
-    throw const FormatException('Account input is too long.');
+    throw SetupIssue.length;
   }
   if (issuer.isEmpty && (name?.isEmpty ?? true)) {
-    throw const FormatException('An account label is required.');
+    throw SetupIssue.label;
   }
   final hash = switch (algorithm.toUpperCase()) {
     'SHA1' => Algorithm.sha1,
     'SHA256' => Algorithm.sha256,
     'SHA512' => Algorithm.sha512,
-    _ => throw const FormatException(
-      'Algorithm must be SHA1, SHA256 or SHA512.',
-    ),
+    _ => throw SetupIssue.algorithm,
   };
-  Hotp.fromBase32(secret: secret);
+  try {
+    Hotp.fromBase32(secret: secret);
+  } on FormatException {
+    throw SetupIssue.base32;
+  }
   if (format == .steam && (type != .TOTP || hash != .sha1 || period != '30')) {
-    throw const FormatException(
-      'Steam Guard requires SHA1 and a 30-second period.',
-    );
+    throw SetupIssue.steamOptions;
   }
   return Account(
     issuer: issuer,
@@ -155,12 +153,12 @@ Account accountFromFields({
       secret: secret.toUpperCase(),
       algorithm: hash,
       format: format,
-      digits: format == .steam ? 5 : _decimal(digits, 'Digits', 8, minimum: 6),
+      digits: format == .steam ? 5 : _decimal(digits, .digits, 8, minimum: 6),
       period: type == .TOTP
-          ? _decimal(period, 'Period', maxPeriod, minimum: 1)
+          ? _decimal(period, .period, maxPeriod, minimum: 1)
           : 30,
       counter: type == .HOTP
-          ? _decimal(counter ?? '', 'Counter', Hotp.maxCounter)
+          ? _decimal(counter ?? '', .counter, Hotp.maxCounter)
           : null,
     ),
   );

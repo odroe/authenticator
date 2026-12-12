@@ -2,6 +2,7 @@ import 'package:cupertino_ui/cupertino_ui.dart';
 
 import '../entities/account.dart';
 import '../entities/parse_account.dart';
+import '../entities/setup_issue.dart';
 import '../ui/design.dart';
 
 enum _ManualMode() {
@@ -61,8 +62,8 @@ class _ManualAccountScreenState() extends State<ManualAccountScreen> {
         format: mode == .steam ? .steam : .decimal,
       );
       Navigator.pop(context, account);
-    } on FormatException catch (e) {
-      setState(() => error = e.message);
+    } on SetupIssue catch (e) {
+      setState(() => error = context.t(e.message, e.chinese));
     }
   }
 
