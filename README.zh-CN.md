@@ -24,6 +24,7 @@
 | 密码自动填充与可选 iCloud 同步¹ | iOS 15+ | macOS 12+ | — |
 | 通行密钥注册和登录¹ | iOS 17+ | macOS 14+ | — |
 | 数字 TOTP 自动填充¹ | iOS 18+ | macOS 15+ | — |
+| 从系统自动填充保存或更新密码¹ | iOS 26.2+ | — | — |
 
 ¹ 需要 [Connected 构建与相应的 Apple 权限](docs/APPLE.md)。默认构建使用本地模式。系统凭据提供程序与 iCloud 仍需完成签名真机和多设备联测。
 
@@ -33,7 +34,7 @@ Mac 快捷键包括 **⌘F** 搜索、**⌘N** 添加、**⌘G** 生成密码、
 
 ## 开发
 
-使用 Flutter 3.50+ 和 Dart 3.14+。根目录是 Dart workspace，应用直接使用本地 [hotp](pub/hotp/) 和 [totp](pub/totp/) 包。请保留应用标识 `odroe.ootp.authenticator` 以支持原地升级。详见[构建和测试命令](README.md#build-and-test)。
+使用 Flutter 3.50+ 和 Dart 3.14+。构建 iOS 版需要带有 iOS 26.2+ SDK 的 Xcode 和 CocoaPods。根目录是 Dart workspace，应用直接使用本地 [hotp](pub/hotp/) 和 [totp](pub/totp/) 包。请保留应用标识 `odroe.ootp.authenticator` 以支持原地升级。详见[构建和测试命令](README.md#build-and-test)。
 
 请勿在公开议题、测试样例或截图中附上真实凭据、二维码、设置链接或密码库文件。
 

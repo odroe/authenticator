@@ -67,6 +67,7 @@ class VaultSync(final AccountRepository repository, final AppleCloud cloud)
 
   void _changed() {
     if (_disposed || busy || !enabled) return;
+    conflicts.removeWhere((item) => repository.get(item.key) != item.local);
     if (!waiting) _schedule(const Duration(seconds: 2));
     notifyListeners();
   }

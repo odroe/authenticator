@@ -27,6 +27,7 @@
 | Password AutoFill and opt-in iCloud sync¹ | iOS 15+ | macOS 12+ | — |
 | Passkey registration and sign-in¹ | iOS 17+ | macOS 14+ | — |
 | Decimal TOTP AutoFill¹ | iOS 18+ | macOS 15+ | — |
+| Save and update passwords from AutoFill¹ | iOS 26.2+ | — | — |
 
 ¹ Requires the [Connected build and Apple capabilities](docs/APPLE.md). A regular checkout builds the local edition. The provider and iCloud integration still need signed, multi-device acceptance testing.
 
@@ -36,7 +37,7 @@ On Mac, use **⌘F** to search, **⌘N** to add, **⌘G** to generate a password
 
 ## Build and test
 
-Use Flutter 3.50+ with Dart 3.14+, Node.js for JavaScript tests, Xcode and CocoaPods for Apple builds, and the Android SDK with Java 17 for Android. Keep `odroe.ootp.authenticator` for upgrades.
+Use Flutter 3.50+ with Dart 3.14+, Node.js for JavaScript tests, Xcode with the iOS 26.2+ SDK and CocoaPods for Apple builds, and the Android SDK with Java 17 for Android. Keep `odroe.ootp.authenticator` for upgrades.
 
 ```sh
 flutter pub get

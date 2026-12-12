@@ -48,7 +48,9 @@ On first use of the shared container, the app checks the old key and lock policy
 
 ## What the extension does
 
-The [credential provider](../apple/Provider/CredentialProviderViewController.swift) requests interaction and verifies the device owner. It opens the SQLCipher vault read-only and matches an explicitly saved website host. Adding a service name alone never grants a site access. Passwords and decimal TOTP codes are offered in the system picker. Counter-based and Steam codes stay in the app. The app does not publish a password directory for QuickType.
+The [credential provider](../apple/Provider/CredentialProviderViewController.swift) requests interaction and verifies the device owner. For filling, it opens the SQLCipher vault read-only and matches the explicitly saved HTTPS host and port. Adding a service name alone never grants a site access. Passwords and decimal TOTP codes are offered in the system picker. Counter-based and Steam codes stay in the app. The app does not publish a password directory for QuickType.
+
+On iOS 26.2+, a [save request](https://developer.apple.com/documentation/authenticationservices/assavepasswordrequest) shows the site, username and proposed action. The [provider](../apple/Provider/ProviderVault.swift) only opens an existing database for writing after confirmation. It checks the same site, username and record fingerprint inside the write transaction. An update changes the password only. Ambiguous logins need review in the app. New entries store the HTTPS origin and discard form paths and queries. The main app checks SQLite’s data version on resume and refreshes the list after an external commit. Sync follows the same opt-in and HOTP rules as in-app edits.
 
 Passkey creation starts with the relying party through [AuthenticationServices](https://developer.apple.com/documentation/authenticationservices/ascredentialproviderviewcontroller). Registration accepts ES256, uses a P-256 key pair, and returns a [WebAuthn](https://www.w3.org/TR/webauthn-3/) none-attestation object. The credential ID is a SHA-256 digest of the public point. Assertions bind the relying-party ID and client data hash, require user verification and use a zero signature counter. Backup eligibility and backup state are unset.
 
@@ -75,7 +77,7 @@ flutter test -d macos integration_test/desktop_test.dart
 flutter test test/storage
 ```
 
-The protocol check opens a synthetic Dart database using the actual extension SQLCipher framework. It checks a wrong key, host matching, an RFC 6238 vector, the registration public key and signature verification for two relying-party IDs. It also runs the app's CryptoKit code with ephemeral keys, checking manifest proofs, tampering and the binding of records and deletions to their owner, replica and ID. Storage tests use simulated replicas. These checks cannot validate Apple provisioning or the CloudKit service.
+The protocol check opens a synthetic Dart database using the actual extension SQLCipher framework. It checks a wrong key, site matching, a confirmed insert and update, stale edits, Flutter refresh and the sync queue. It verifies an RFC 6238 vector, the registration public key and signatures for two relying-party IDs. It also runs the app's CryptoKit code with ephemeral keys, checking manifest proofs, tampering and the binding of records and deletions to their owner, replica and ID. Storage tests use simulated replicas. These checks cannot validate Apple provisioning or the CloudKit service.
 
 ### Optional live Development check
 

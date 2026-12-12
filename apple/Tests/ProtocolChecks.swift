@@ -60,14 +60,42 @@ struct ProtocolChecks {
         if let path = CommandLine.arguments.dropFirst().first {
             let file = URL(fileURLWithPath: path)
             let key = String(repeating: "0123456789abcdef", count: 4)
-            let found = try Login.read(file: file, key: key, hosts: [domain])
+            let vault = ProviderVault(file: file, key: key)
+            let site = LoginSite(domain: "EXAMPLE.invalid")!
+            precondition(site == LoginSite(url: "https://example.invalid:443/path?example=1"))
+            precondition(site != LoginSite(url: "https://example.invalid:8443"))
+            precondition(LoginSite(domain: "unrelated.invalid@example.invalid") == nil)
+            let found = try vault.matching([site])
             precondition(found.count == 1 && found[0].name == "mira" && found[0].password == "synthetic")
             let filled = try found[0].otp?.code(at: Date(timeIntervalSince1970: 59))
             precondition(filled == code)
             let wrongKey = String(repeating: "0", count: 64)
-            let rejected = try? Login.read(file: file, key: wrongKey, hosts: [domain])
+            let rejected = try? ProviderVault(file: file, key: wrongKey).matching([site])
             precondition(rejected == nil)
             print("Verified Dart to Swift SQLCipher interoperability, exact host selection and wrong-key rejection.")
+
+            let change = ProviderVault.PasswordChange(site: site, user: "mira", password: "new's 🔑")
+            let target = try vault.target(for: change)
+            precondition(target?.key == "expected")
+            try vault.save(change, replacing: target)
+            do {
+                try vault.save(change, replacing: target)
+                preconditionFailure("An edit cannot replace a stale version.")
+            } catch VaultFailure.loginChanged {}
+            let create = ProviderVault.PasswordChange(site: site, user: "mira'二", password: "created")
+            let empty = try vault.target(for: create)
+            precondition(empty == nil)
+            try vault.save(create, replacing: nil)
+            do {
+                try vault.save(create, replacing: nil)
+                preconditionFailure("A stale add cannot replace a concurrent insertion.")
+            } catch VaultFailure.loginChanged {}
+            let counter = ProviderVault.PasswordChange(site: LoginSite(domain: "local.invalid")!,
+                                                       user: "mira", password: "local change")
+            let device = try vault.target(for: counter)
+            precondition(device?.deviceOnly == true)
+            try vault.save(counter, replacing: device)
+            print("Verified confirmed updates, stale rejection, insertions and device-only HOTP updates.")
         }
     }
 }

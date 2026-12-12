@@ -10,6 +10,7 @@
 		09A6CF93CC62CED11128ACCC /* SharedVault.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0AE7EF98BB50BD2887E39D5F /* SharedVault.swift */; };
 		0F5C55E33A68852E680F2472 /* InfoPlist.xcstrings in Resources */ = {isa = PBXBuildFile; fileRef = FD05343138820F01F64D4C9E /* InfoPlist.xcstrings */; };
 		1498D2341E8E89220040F4C2 /* GeneratedPluginRegistrant.m in Sources */ = {isa = PBXBuildFile; fileRef = 1498D2331E8E89220040F4C2 /* GeneratedPluginRegistrant.m */; };
+		1FFDEA3CD17D81804CD24DB6 /* ProviderVault.swift in Sources */ = {isa = PBXBuildFile; fileRef = CD76546DFA56E0183D4AAC23 /* ProviderVault.swift */; };
 		331C808B294A63AB00263BE5 /* RunnerTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 331C807B294A618700263BE5 /* RunnerTests.swift */; };
 		3B3967161E833CAA004F5970 /* AppFrameworkInfo.plist in Resources */ = {isa = PBXBuildFile; fileRef = 3B3967151E833CAA004F5970 /* AppFrameworkInfo.plist */; };
 		3F8494A05B98C30D53B208B3 /* WebAuthn.swift in Sources */ = {isa = PBXBuildFile; fileRef = 962099ACBAFFD906B2CD1DA3 /* WebAuthn.swift */; };
@@ -17,7 +18,7 @@
 		48556FF114E06D17B9556CD0 /* Pods_CredentialProvider.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 90EDEF68C768500A33114E8A /* Pods_CredentialProvider.framework */; };
 		74858FAF1ED2DC5600515810 /* AppDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 74858FAE1ED2DC5600515810 /* AppDelegate.swift */; };
 		7884E8682EC3CC0700C636F2 /* SceneDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7884E8672EC3CC0400C636F2 /* SceneDelegate.swift */; };
-		7A2400D368B2D05AFA9F8DF0 /* ReadVault.swift in Sources */ = {isa = PBXBuildFile; fileRef = E37CF0E51F19B5394F6CA02B /* ReadVault.swift */; };
+		7A2400D368B2D05AFA9F8DF0 /* Login.swift in Sources */ = {isa = PBXBuildFile; fileRef = E37CF0E51F19B5394F6CA02B /* Login.swift */; };
 		7DCC4554D076D5E9293D1CD9 /* CloudVault.swift in Sources */ = {isa = PBXBuildFile; fileRef = A16C8BFB2A12C226424D5BE3 /* CloudVault.swift */; };
 		89DEF66C1FD890C8C334B3CE /* Passkeys.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3AE0AD6C97A5A69433A76E1F /* Passkeys.swift */; };
 		8DB04B3D1BACB90CBAC06695 /* Localizable.xcstrings in Resources */ = {isa = PBXBuildFile; fileRef = 654849648F91336E35693D30 /* Localizable.xcstrings */; };
@@ -109,7 +110,8 @@
 		9B45D6D550BD1639DD83AC03 /* AppleBridge.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = AppleBridge.swift; sourceTree = "<group>"; };
 		A16C8BFB2A12C226424D5BE3 /* CloudVault.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = CloudVault.swift; sourceTree = "<group>"; };
 		B6775D2D69FB948A1DC2D57D /* CredentialProviderViewController.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = CredentialProviderViewController.swift; path = Provider/CredentialProviderViewController.swift; sourceTree = "<group>"; };
-		E37CF0E51F19B5394F6CA02B /* ReadVault.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = ReadVault.swift; path = Provider/ReadVault.swift; sourceTree = "<group>"; };
+		CD76546DFA56E0183D4AAC23 /* ProviderVault.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = ProviderVault.swift; path = Provider/ProviderVault.swift; sourceTree = "<group>"; };
+		E37CF0E51F19B5394F6CA02B /* Login.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = Login.swift; path = Provider/Login.swift; sourceTree = "<group>"; };
 		FD05343138820F01F64D4C9E /* InfoPlist.xcstrings */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.json.xcstrings; path = InfoPlist.xcstrings; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
@@ -142,10 +144,11 @@
 				9B45D6D550BD1639DD83AC03 /* AppleBridge.swift */,
 				A16C8BFB2A12C226424D5BE3 /* CloudVault.swift */,
 				B6775D2D69FB948A1DC2D57D /* CredentialProviderViewController.swift */,
-				E37CF0E51F19B5394F6CA02B /* ReadVault.swift */,
+				E37CF0E51F19B5394F6CA02B /* Login.swift */,
 				962099ACBAFFD906B2CD1DA3 /* WebAuthn.swift */,
 				654849648F91336E35693D30 /* Localizable.xcstrings */,
 				FD05343138820F01F64D4C9E /* InfoPlist.xcstrings */,
+				CD76546DFA56E0183D4AAC23 /* ProviderVault.swift */,
 			);
 			name = "Apple credentials";
 			path = ../apple;
@@ -519,8 +522,9 @@
 				C646C09BC5E5F6DCBBA5F82D /* SharedVault.swift in Sources */,
 				CA60F28FEA968CDA20EC71F8 /* Passkeys.swift in Sources */,
 				A5772B872B6C03412178A663 /* CredentialProviderViewController.swift in Sources */,
-				7A2400D368B2D05AFA9F8DF0 /* ReadVault.swift in Sources */,
+				7A2400D368B2D05AFA9F8DF0 /* Login.swift in Sources */,
 				3F8494A05B98C30D53B208B3 /* WebAuthn.swift in Sources */,
+				1FFDEA3CD17D81804CD24DB6 /* ProviderVault.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

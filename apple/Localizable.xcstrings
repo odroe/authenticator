@@ -34,6 +34,17 @@
         }
       }
     },
+    "Check the website and username in Open Authenticator before saving this password.": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "请先在 Open Authenticator 中核对网站和用户名，再保存此密码。"
+          }
+        }
+      }
+    },
     "Could not use this credential. Check the account and try again.": {
       "extractionState": "manual",
       "localizations": {
@@ -89,6 +100,17 @@
         }
       }
     },
+    "On this device only": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "仅限本机"
+          }
+        }
+      }
+    },
     "Passkey": {
       "extractionState": "manual",
       "localizations": {
@@ -111,6 +133,17 @@
         }
       }
     },
+    "Save new login": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "保存新登录信息"
+          }
+        }
+      }
+    },
     "Search accounts": {
       "extractionState": "manual",
       "localizations": {
@@ -118,6 +151,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "搜索账号"
+          }
+        }
+      }
+    },
+    "This login changed. Review it in Open Authenticator and try again.": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "这条登录信息已变更。请在 Open Authenticator 中核对后重试。"
           }
         }
       }
@@ -140,6 +184,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "解锁 Open Authenticator 中的凭据"
+          }
+        }
+      }
+    },
+    "Update password": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "更新密码"
           }
         }
       }

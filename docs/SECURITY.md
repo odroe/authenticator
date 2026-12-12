@@ -8,7 +8,7 @@ Keep a working sign-in method outside this app. If you keep a password, its seco
 | --- | --- | --- |
 | `Vault/vault.db` | Login records, notes, favorites, recovery codes, OTP parameters, order, local preferences and sync state | Encrypted together with SQLCipher. File names, sizes and modification times remain observable. |
 | Platform secure storage | Random local database key and lock policy | Kept separately from the database. A missing key or policy on an existing vault blocks opening it. |
-| Apple credential provider | Interactive access to matching logins and device passkeys | Available only to provisioned builds. The extension verifies the device owner independently of the app's timeout. |
+| Apple credential provider | Interactive access to matching logins and device passkeys, confirmed password saves on iOS 26.2+ | Available only to provisioned builds. The extension verifies the device owner independently of the app's timeout. |
 | Private CloudKit zone | Optional encrypted account records, tombstones and a key verifier | The sync key travels separately through iCloud Keychain. Record IDs, approximate sizes, counts and change timing can be visible to the service. |
 
 The [store](../lib/storage/account_store.dart) passes a random 32-byte raw key to SQLCipher, checks for actual cipher support before writing, uses memory for SQLite temporary storage and checks the database on open. [SQLCipher's page encryption and authentication](https://www.zetetic.net/sqlcipher/design/) cover the database including its indexes. The local unit of integrity is a database page. A valid older copy of the entire file can still be replayed. There is no external monotonic counter or independent signature per row.

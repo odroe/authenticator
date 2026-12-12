@@ -3,6 +3,7 @@ import Security
 
 enum VaultFailure: Error {
     case unavailable, damaged, unsupported, duplicate, cancelled, accountChanged, missingSyncKey
+    case ambiguousLogin, loginChanged
 }
 
 enum SharedVault {

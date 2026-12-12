@@ -9,6 +9,7 @@ import 'storage/account_store.dart';
 typedef AccountEntry = MapEntry<String, Account>;
 
 class AccountRepository(final AccountStore store) extends ChangeNotifier {
+  int _version = store.dataVersion;
   final Map<String, Account> _items = store.accounts;
   // Migration runs once, before the unlocked session takes ownership.
   late final bool needsCleanup = (store.setting('cleanup') ?? '[]') != '[]';
@@ -98,6 +99,13 @@ class AccountRepository(final AccountStore store) extends ChangeNotifier {
     _timer?.cancel();
     _deleted = null;
     refresh();
+  }
+
+  void refreshExternalChanges() {
+    final version = store.dataVersion;
+    if (version == _version) return;
+    refresh();
+    _version = version;
   }
 
   void refresh() {

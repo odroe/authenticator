@@ -61,6 +61,11 @@ class AccountStore._(final Database _database) {
     }
   }
 
+  // SQLite changes this value on this connection only when a different
+  // connection commits, e.g. the iOS password provider while the app is away.
+  int get dataVersion =>
+      _database.select('PRAGMA data_version').single.values.single as int;
+
   Map<String, Account> get accounts => {
     for (final row in _database.select(
       'SELECT account_key, record FROM accounts ORDER BY position, rowid',

@@ -137,6 +137,14 @@ class VaultSession(final Future<DeviceAccess> Function() _prepare)
         lock();
       }
       _left = null;
+      if (appleServices && status == .ready) {
+        try {
+          _repository!.refreshExternalChanges();
+        } catch (_) {
+          _release();
+          status = .unavailable;
+        }
+      }
       unawaited(sync?.run());
       unawaited(refreshPasskeys());
     } else if (state == .hidden ||

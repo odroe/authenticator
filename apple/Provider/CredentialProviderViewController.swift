@@ -3,6 +3,16 @@ import CryptoKit
 import LocalAuthentication
 import SwiftUI
 
+private extension ASCredentialServiceIdentifier {
+    var loginSite: LoginSite? {
+        switch type {
+        case .domain: return LoginSite(domain: identifier)
+        case .URL: return LoginSite(url: identifier)
+        default: return nil
+        }
+    }
+}
+
 private struct Choice: Identifiable {
     let id = UUID()
     let title: String
@@ -48,6 +58,9 @@ private struct PickerView: View {
                             Button {
                                 completed = true
                                 do { try choice.use() }
+                                catch VaultFailure.loginChanged, VaultFailure.ambiguousLogin {
+                                    message = "This login changed. Review it in Open Authenticator and try again."
+                                }
                                 catch { message = "Could not use this credential. Check the account and try again." }
                             } label: {
                                 HStack(spacing: 14) {
@@ -86,6 +99,9 @@ private struct PickerView: View {
             catch is CancellationError { return }
             catch VaultFailure.cancelled { cancel() }
             catch VaultFailure.duplicate { message = "A passkey for this account already exists." }
+            catch VaultFailure.ambiguousLogin {
+                message = "Check the website and username in Open Authenticator before saving this password."
+            }
             catch VaultFailure.unsupported { message = "This request needs a different authentication method." }
             catch { message = "Cannot open your credentials. Check your device lock and open the app first." }
         }
@@ -133,15 +149,10 @@ final class CredentialProviderViewController: ASCredentialProviderViewController
 
     private func logins(_ services: [ASCredentialServiceIdentifier], codes: Bool = false,
                         username: String? = nil) throws -> [Choice] {
-        let hosts = Set(services.compactMap { service -> String? in
-            if service.type == .URL {
-                guard let url = URL(string: service.identifier), url.scheme == "https" else { return nil }
-                return url.host?.lowercased()
-            }
-            return service.type == .domain ? service.identifier.lowercased() : nil
-        })
-        return try Login.matching(hosts).compactMap { item in
-            guard username == nil || username == item.name, let host = item.host else { return nil }
+        let sites = Set(services.compactMap(\.loginSite))
+        guard !sites.isEmpty else { return [] }
+        return try ProviderVault.shared().matching(sites).compactMap { item in
+            guard username == nil || username == (item.name ?? ""), let host = item.site?.address else { return nil }
             if codes {
                 guard #available(iOS 18, macOS 15, *), let token = item.otp, token.canFill else { return nil }
                 return Choice(title: item.title, detail: String(localized: "Verification code") + " · " + host,
@@ -162,6 +173,35 @@ final class CredentialProviderViewController: ASCredentialProviderViewController
     override func prepareCredentialList(for serviceIdentifiers: [ASCredentialServiceIdentifier]) {
         present { [weak self] _ in try self?.logins(serviceIdentifiers) ?? [] }
     }
+
+    #if os(iOS)
+    @available(iOS 26.2, *)
+    override func performWithoutUserInteractionIfPossible(savePasswordRequest request: ASSavePasswordRequest) {
+        // No automatic saves and no pending entry for an unsubmitted form.
+        fail(request.event == .generatedPasswordFilled ? .failed : .userInteractionRequired)
+    }
+
+    @available(iOS 26.2, *)
+    override func prepareInterface(for request: ASSavePasswordRequest) {
+        guard request.event == .userInitiated || request.event == .formDidDisappear,
+              let site = request.serviceIdentifier.loginSite else { return fail(.failed) }
+        present { [weak self] _ in
+            let change = ProviderVault.PasswordChange(site: site, user: request.credential.user,
+                                                      password: request.credential.password)
+            let target = try ProviderVault.shared().target(for: change)
+            let action = target == nil ? String(localized: "Save new login") : String(localized: "Update password")
+            var detail = [site.address, change.user]
+            if let target, target.issuer != site.address { detail.append(target.issuer) }
+            if target?.deviceOnly == true { detail.append(String(localized: "On this device only")) }
+            return [Choice(title: action, detail: detail.filter { !$0.isEmpty }.joined(separator: " · "),
+                           icon: target == nil ? "plus.circle.fill" : "key.fill") { [weak self] in
+                guard let self else { throw VaultFailure.cancelled }
+                try ProviderVault.shared().save(change, replacing: target)
+                self.extensionContext.completeSavePasswordRequest(completionHandler: nil)
+            }]
+        }
+    }
+    #endif
 
     @available(iOS 18, macOS 15, *)
     override func prepareOneTimeCodeCredentialList(for serviceIdentifiers: [ASCredentialServiceIdentifier]) {
