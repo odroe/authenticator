@@ -1,250 +1,473 @@
+import 'dart:io';
+
 import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:flutter/services.dart';
 
-import 'scan.screen.dart';
-import 'manual_account.screen.dart';
-import 'google_import.screen.dart';
-import '../import/google_migration.dart';
-
-import '../entities/account.dart';
-import '../entities/parse_account.dart';
+import '../platform/device.dart';
 import '../repository.dart';
+import '../session.dart';
+import '../ui/design.dart';
+import '../ui/mark.dart';
+import 'account_details.dart';
+import 'add.dart';
+import 'generator.dart';
+import 'organize.dart';
+import 'passkeys.dart';
+import 'scan.screen.dart';
+import 'settings.dart';
+import 'sync_page.dart';
 import 'widgets/account.card.dart';
-import 'widgets/help.dart';
+import 'widgets/empty.dart';
+import 'widgets/navigation.dart';
+import 'widgets/notice.dart';
 
 class const HomeScreen({super.key}) extends StatefulWidget {
   @override
-  _HomeScreenState createState() => _HomeScreenState();
+  State<HomeScreen> createState() => _HomeScreenState();
 }
 
 class _HomeScreenState() extends State<HomeScreen> {
-  /// search key.
-  String keywords = "";
-  bool scanning = false;
+  final search = TextEditingController();
+  final focus = FocusNode();
+  final scroll = ScrollController();
+  Section section = .all;
+  String? selected;
 
-  void onChangedKeywords(String keywords) {
+  @override
+  void dispose() {
+    search.dispose();
+    focus.dispose();
+    scroll.dispose();
+    super.dispose();
+  }
+
+  void resetScroll() {
+    if (scroll.hasClients) scroll.jumpTo(0);
+  }
+
+  void select(Section value) {
     setState(() {
-      this.keywords = keywords;
+      section = value;
+      selected = null;
     });
+    resetScroll();
   }
 
-  Iterable<MapEntry<String, Account>> searchAccounts() =>
-      accounts.entries.where((entry) {
-        final element = entry.value;
-        if (keywords.isEmpty) return true;
-        return element.issuer.toLowerCase().contains(keywords.toLowerCase()) ||
-            (element.name ?? '').toLowerCase().contains(keywords.toLowerCase());
-      });
-
-  void showAlert(String content) {
-    showCupertinoDialog(
-      context: context,
-      builder: (context) => CupertinoAlertDialog(
-        content: Text(content),
-        actions: [
-          CupertinoDialogAction(
-            child: Text('OK'),
-            onPressed: () {
-              Navigator.pop(context);
-            },
-          ),
-        ],
-      ),
-    );
+  void clear() {
+    search.clear();
+    focus.unfocus();
+    select(.all);
   }
 
-  Future<void> chooseAdd() async {
-    final choice = await showCupertinoModalPopup<String>(
-      context: context,
-      builder: (context) => CupertinoActionSheet(
-        title: const Text('Add account'),
-        actions: [
-          CupertinoActionSheetAction(
-            onPressed: () => Navigator.pop(context, 'scan'),
-            child: const Text('Scan QR code'),
-          ),
-          CupertinoActionSheetAction(
-            onPressed: () => Navigator.pop(context, 'manual'),
-            child: const Text('Enter manually'),
-          ),
-        ],
-        cancelButton: CupertinoActionSheetAction(
-          onPressed: () => Navigator.pop(context),
-          child: const Text('Cancel'),
-        ),
-      ),
-    );
-    if (!mounted) return;
-    if (choice == 'scan') {
-      await scanQR();
-    } else if (choice == 'manual') {
-      final account = await Navigator.of(context).push<Account>(
-        CupertinoPageRoute(builder: (_) => const ManualAccountScreen()),
-      );
-      if (mounted && account != null) await reviewAndSave(account);
+  Future<void> add([QrSource? source]) async {
+    final key = await context.showPage<String>(AddPage(initial: source));
+    if (!mounted || key == null) return;
+    clear();
+    if (key.isNotEmpty) {
+      setState(() => selected = key);
+      if (!split) await context.showPage<void>(AccountDetails(key));
     }
   }
 
-  Future<void> reviewAndSave(
-    Account account, {
-    String? labelIssuer,
-  }) async {
-    final mismatch = labelIssuer != null && labelIssuer != account.issuer;
-    final accepted = await showCupertinoDialog<bool>(
-      context: context,
-      builder: (context) => CupertinoAlertDialog(
-        title: const Text('Review account'),
-        content: Text(
-          [
-            'Service: ${account.issuer}',
-            if (account.name != null) 'Account: ${account.name}',
-            'Type: ${account.format == .steam ? 'Steam Guard' : account.type.name}',
-            'Algorithm: ${account.algorithm.name.toUpperCase()}',
-            if (account.format == .steam)
-              'Output: 5 Steam characters'
-            else
-              'Digits: ${account.digits}',
-            if (account.type == .TOTP)
-              'Period: ${account.period} seconds'
-            else
-              'Counter: ${account.counter}',
-            if (account.type == .HOTP && account.algorithm.name != 'sha1') 'SHA-256 and SHA-512 HOTP are extensions; check service compatibility.',
-            if (mismatch)
-              'The QR label service ($labelIssuer) differs from its issuer parameter.',
-          ].join('\n'),
-        ),
-        actions: [
-          CupertinoDialogAction(
-            onPressed: () => Navigator.pop(context, false),
-            child: const Text('Cancel'),
-          ),
-          CupertinoDialogAction(
-            onPressed: () => Navigator.pop(context, true),
-            child: const Text('Add'),
-          ),
-        ],
-      ),
-    );
-    if (!mounted || accepted != true) return;
-    final key = accounts.keyFor(account);
-    if (accounts.containsKey(key)) {
-      final replace = await showCupertinoDialog<bool>(
-        context: context,
-        builder: (context) => CupertinoAlertDialog(
-          title: const Text('Account already exists'),
-          content: const Text('Replace the existing account?'),
-          actions: [
-            CupertinoDialogAction(
-              onPressed: () => Navigator.pop(context, false),
-              child: const Text('Cancel'),
-            ),
-            CupertinoDialogAction(
-              onPressed: () => Navigator.pop(context, true),
-              child: const Text('Replace'),
-            ),
-          ],
-        ),
-      );
-      if (!mounted || replace != true) return;
-    }
-    try {
-      await accounts.put(key, account);
-    } catch (_) {
-      if (mounted) showAlert('Could not save the account. Please try again.');
+  bool split = false;
+  void open(String key) {
+    focus.unfocus();
+    if (split) {
+      setState(() => selected = key);
+    } else {
+      context.showPage<void>(AccountDetails(key));
     }
   }
 
-  Future<void> scanQR() async {
-    if (scanning) return;
-    setState(() => scanning = true);
-    try {
-      final response = await Navigator.of(context)
-          .push<String>(CupertinoPageRoute(builder: (_) => const ScanScreen()));
-      if (!mounted || response == null) return;
-      if (response.startsWith('otpauth-migration:')) {
-        final fragment = parseGoogleMigration(response);
-        if (mounted)
-          await Navigator.of(context).push(
-            CupertinoPageRoute<void>(
-              builder: (_) => GoogleImportScreen(fragment),
-            ),
-          );
-        return;
-      }
-      final provisioning = parseProvisioning(response);
-      await reviewAndSave(
-        provisioning.account,
-        labelIssuer: provisioning.labelIssuer,
-      );
-    } on FormatException catch (error) {
-      if (mounted) showAlert(error.message);
-    } on PlatformException {
-      if (mounted) showAlert('Failed to start the QR code scanner');
-    } catch (_) {
-      if (mounted) showAlert('Could not save the account. Please try again.');
-    } finally {
-      if (mounted) setState(() => scanning = false);
-    }
-  }
+  void settings() => context.showPage<void>(const SettingsPage());
+  void organize() => context.showPage<void>(const OrganizePage());
 
   @override
   Widget build(BuildContext context) {
-    return GestureDetector(
-      onTap: () {
-        FocusScope.of(context).unfocus();
-      },
-      child: CupertinoPageScaffold(
-        child: CustomScrollView(
-          slivers: [
-            CupertinoSliverNavigationBar.search(
-              automaticallyImplyTitle: true,
-              automaticallyImplyLeading: true,
-              alwaysShowMiddle: false,
-              backgroundColor: CupertinoTheme.of(context)
-                  .scaffoldBackgroundColor,
-              middle: Text("Authenticator"),
-              trailing: CupertinoButton(
-                padding: EdgeInsets.zero,
-                child: Icon(CupertinoIcons.add, semanticLabel: 'Add account'),
-                onPressed: scanning ? null : chooseAdd,
-              ),
-              // _kNavBarEdgePadding
-              padding: EdgeInsetsDirectional.only(start: 16.0, end: 16.0),
-              largeTitle: const Text('Authenticator'),
-              searchField: Padding(
-                // See _kNavBarEdgePadding
-                padding: EdgeInsets.only(right: 16.0),
-                child: CupertinoSearchTextField(onChanged: onChangedKeywords),
+    final repo = AccountScope.of(context);
+    final session = SessionScope.maybeOf(context);
+    final query = search.text.trim().toLowerCase();
+    final tokens = query.split(RegExp(r'\s+'));
+    bool matches(String text) =>
+        query.isEmpty || tokens.every(text.toLowerCase().contains);
+    final counts = {for (final item in Section.values) item: 0};
+    final entries = <AccountEntry>[];
+    final linked = <(String, String)>{};
+    for (final entry in repo.entries) {
+      final item = entry.value;
+      for (final s in Section.values) {
+        if (s.includes(item)) counts[s] = counts[s]! + 1;
+      }
+      if (item.website.isNotEmpty && item.name != null) {
+        linked.add((Uri.parse(item.website).host, item.name!));
+      }
+      if (section.includes(item) &&
+          matches('${item.title} ${item.subtitle ?? ''} ${item.website}'))
+        entries.add(entry);
+    }
+    final passkeys = <Passkey>[];
+    for (final key in session?.passkeys ?? const <Passkey>[]) {
+      counts[Section.passkeys] = counts[Section.passkeys]! + 1;
+      final standalone = !linked.contains((key.domain, key.username));
+      if (standalone) counts[Section.all] = counts[Section.all]! + 1;
+      if ((section == .passkeys || section == .all && standalone) &&
+          matches('${key.domain} ${key.username}'))
+        passkeys.add(key);
+    }
+
+    final empty = counts[Section.all] == 0 && section == .all && query.isEmpty;
+    final current = entries.any((entry) => entry.key == selected)
+        ? selected
+        : entries.firstOrNull?.key;
+    final wide = MediaQuery.sizeOf(context).width >= 980 && !context.large;
+    split = MediaQuery.sizeOf(context).width >= 740 && !context.large;
+    final detail = split && current != null;
+    final canReorder = repo.length > 1 && query.isEmpty && section == .all;
+    final showSearch = !empty && (counts[Section.all]! > 0 || query.isNotEmpty);
+    void lock() {
+      if (session == null) return;
+      if (session.policy == .off) {
+        context.showPage<void>(const LockPage());
+      } else {
+        session.lock();
+      }
+    }
+
+    final shortcuts = <LogicalKeyboardKey, VoidCallback>{
+      if (showSearch) LogicalKeyboardKey.keyF: () => focus.requestFocus(),
+      LogicalKeyboardKey.keyN: () => add(),
+      LogicalKeyboardKey.keyG: () =>
+          context.showPage<void>(const GeneratorPage()),
+      LogicalKeyboardKey.comma: settings,
+      LogicalKeyboardKey.keyL: lock,
+    };
+    final list = CustomScrollView(
+      controller: scroll,
+      keyboardDismissBehavior: .onDrag,
+      slivers: [
+        SliverToBoxAdapter(
+          child: Padding(
+            padding: EdgeInsets.fromLTRB(
+              wide ? 19 : 16,
+              wide ? 20 : 10,
+              14,
+              10,
+            ),
+            child: Column(
+              children: [
+                Row(
+                  children: [
+                    if (!wide && !context.large) ...[
+                      const VaultMark(size: 34),
+                      const SizedBox(width: 10),
+                    ],
+                    Expanded(
+                      child: Text(
+                        wide
+                            ? section.title(context)
+                            : context.t('Vault', '密码库'),
+                        style: context.title,
+                        semanticsLabel: wide
+                            ? null
+                            : context.t(
+                                'Open Authenticator vault',
+                                'Open Authenticator 密码库',
+                              ),
+                      ),
+                    ),
+                    if (!wide)
+                      ActionIcon(
+                        CupertinoIcons.gear_alt,
+                        context.t('Settings', '设置'),
+                        settings,
+                      ),
+                    if (!empty)
+                      ActionIcon(
+                        CupertinoIcons.qrcode_viewfinder,
+                        context.t('Scan QR code', '扫描二维码'),
+                        () => add(.camera),
+                      ),
+                    ActionIcon(
+                      CupertinoIcons.plus,
+                      context.t('Add account', '添加账号'),
+                      () => add(),
+                      primary: true,
+                      size: 24,
+                    ),
+                  ],
+                ),
+                if (showSearch) ...[
+                  const SizedBox(height: 14),
+                  CupertinoSearchTextField(
+                    controller: search,
+                    focusNode: focus,
+                    autocorrect: false,
+                    enableIMEPersonalizedLearning: false,
+                    placeholder: context.t('Search your vault', '搜索密码库'),
+                    style: context.type(16),
+                    placeholderStyle: context.type(16, color: context.muted),
+                    padding: const EdgeInsets.symmetric(
+                      vertical: 12,
+                      horizontal: 8,
+                    ),
+                    itemColor: context.muted,
+                    prefixInsets: const EdgeInsets.only(left: 12),
+                    suffixInsets: const EdgeInsets.only(right: 10),
+                    decoration: BoxDecoration(
+                      color: context.surface,
+                      border: Border.all(color: context.line),
+                      borderRadius: BorderRadius.circular(13),
+                    ),
+                    onChanged: (_) {
+                      setState(() {});
+                      resetScroll();
+                    },
+                    onSubmitted: (_) {
+                      if (current != null) open(current);
+                    },
+                  ),
+                ],
+              ],
+            ),
+          ),
+        ),
+        if (!wide && !empty)
+          SliverToBoxAdapter(child: Filters(section, select)),
+        if (session?.sync != null)
+          SliverToBoxAdapter(
+            child: ListenableBuilder(
+              listenable: session!.sync!,
+              builder: (context, _) {
+                final sync = session.sync!;
+                if (!sync.enabled ||
+                    sync.error == null && sync.conflicts.isEmpty)
+                  return const SizedBox.shrink();
+                return OptionRow(
+                  CupertinoIcons.cloud,
+                  syncStatus(context, sync),
+                  action: () => context.showPage<void>(SyncPage(sync)),
+                  color: context.danger,
+                );
+              },
+            ),
+          ),
+        if (empty)
+          SliverFillRemaining(
+            hasScrollBody: false,
+            child: Welcome(() => add(), () => add(.camera)),
+          )
+        else ...[
+          if (section == .passkeys)
+            SliverToBoxAdapter(
+              child: Padding(
+                padding: const EdgeInsets.all(16),
+                child: Column(
+                  children: [
+                    if (session?.passkeyError == true)
+                      CupertinoButton(
+                        onPressed: session!.refreshPasskeys,
+                        child: Text(
+                          context.t('Retry loading passkeys', '重试加载通行密钥'),
+                        ),
+                      ),
+                    const PasskeyGuide(),
+                  ],
+                ),
               ),
             ),
-            SliverPadding(padding: EdgeInsets.only(top: 12.0)),
+          if (entries.isEmpty &&
+              passkeys.isEmpty &&
+              (section != .passkeys || query.isNotEmpty))
+            SliverFillRemaining(
+              hasScrollBody: false,
+              child: Center(
+                child: Padding(
+                  padding: const EdgeInsets.all(28),
+                  child: Column(
+                    mainAxisSize: .min,
+                    children: [
+                      Icon(
+                        query.isNotEmpty ? CupertinoIcons.search : section.icon,
+                        size: 42,
+                        color: context.muted,
+                      ),
+                      const SizedBox(height: 18),
+                      Text(
+                        query.isNotEmpty
+                            ? context.t('No matches', '未找到匹配项')
+                            : context.t('No items here yet', '此分类暂无条目'),
+                        style: context.type(21, weight: .w600),
+                        textAlign: TextAlign.center,
+                      ),
+                      CupertinoButton(
+                        onPressed: clear,
+                        child: Text(
+                          query.isNotEmpty
+                              ? context.t('Clear search', '清除搜索')
+                              : context.t('Show all items', '显示全部'),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            )
+          else ...[
             SliverToBoxAdapter(
-              child: AnimatedBuilder(
-                animation: accounts,
-                builder: (BuildContext context, _widget) {
-                  final matches = searchAccounts().toList();
-                  return ListView.builder(
-                    physics: const NeverScrollableScrollPhysics(),
-                    padding: EdgeInsets.zero,
-                    shrinkWrap: true,
-                    itemCount: matches.length,
-                    itemBuilder: (BuildContext context, int index) {
-                      final entry = matches[index];
-                      return AccountCard(
-                        entry.value,
-                        accountKey: entry.key,
-                        key: ValueKey(entry.key),
-                      );
-                    },
+              child: Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 19,
+                  vertical: 3,
+                ),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        context.t(
+                          '${entries.length + passkeys.length} ${entries.length + passkeys.length == 1 ? 'item' : 'items'}',
+                          '共 ${entries.length + passkeys.length} 项',
+                        ),
+                        style: context.caption,
+                      ),
+                    ),
+                    if (canReorder)
+                      ActionIcon(
+                        CupertinoIcons.arrow_up_arrow_down,
+                        context.t('Reorder accounts', '调整顺序'),
+                        organize,
+                        size: 17,
+                      )
+                    else
+                      const SizedBox(height: 35),
+                  ],
+                ),
+              ),
+            ),
+            SliverPadding(
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              sliver: SliverList.builder(
+                itemCount: entries.length + passkeys.length,
+                itemBuilder: (context, index) {
+                  if (index >= entries.length)
+                    return Padding(
+                      padding: const EdgeInsets.only(bottom: 10),
+                      child: PasskeyRow(passkeys[index - entries.length]),
+                    );
+                  final entry = entries[index];
+                  return Padding(
+                    key: ValueKey(entry.key),
+                    padding: const EdgeInsets.only(bottom: 10),
+                    child: AccountCard(
+                      entry.value,
+                      accountKey: entry.key,
+                      selected: detail && current == entry.key,
+                      showCode: !detail || section == .codes,
+                      open: () => open(entry.key),
+                    ),
                   );
                 },
               ),
             ),
-            SliverPadding(
-              padding: EdgeInsets.symmetric(vertical: 12.0),
-              sliver: SliverToBoxAdapter(child: Help()),
-            ),
           ],
+        ],
+        if (session != null &&
+            session.policy == .off &&
+            !wide &&
+            section == .all &&
+            query.isEmpty &&
+            repo.store.setting('lockHint') != 'hidden')
+          SliverToBoxAdapter(
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+              child: Panel(
+                padding: 0,
+                child: OptionRow(
+                  CupertinoIcons.lock_shield,
+                  context.t('Set up app lock', '启用应用锁'),
+                  subtitle: context.t(
+                    'Require device verification to reopen.',
+                    '再次打开时验证设备身份。',
+                  ),
+                  action: () => context.showPage<void>(const LockPage()),
+                  trailing: ActionIcon(
+                    CupertinoIcons.xmark,
+                    context.t('Dismiss suggestion', '关闭提示'),
+                    () => setState(
+                      () => repo.store.setSetting('lockHint', 'hidden'),
+                    ),
+                    size: 15,
+                  ),
+                ),
+              ),
+            ),
+          ),
+        SliverToBoxAdapter(
+          child: SizedBox(height: repo.undoLabel == null ? 18 : 108),
+        ),
+      ],
+    );
+
+    return CallbackShortcuts(
+      bindings: {
+        for (final entry in shortcuts.entries)
+          SingleActivator(
+            entry.key,
+            meta: Platform.isMacOS,
+            control: !Platform.isMacOS,
+          ): entry.value,
+        if (query.isNotEmpty || section != .all)
+          const SingleActivator(LogicalKeyboardKey.escape): clear,
+      },
+      child: Focus(
+        autofocus: true,
+        child: CupertinoPageScaffold(
+          backgroundColor: context.paper,
+          child: SafeArea(
+            child: Stack(
+              fit: StackFit.expand,
+              children: [
+                Row(
+                  children: [
+                    if (wide) ...[
+                      SizedBox(
+                        width: 218,
+                        child: Sidebar(section, counts, select),
+                      ),
+                      ColoredBox(
+                        color: context.line,
+                        child: const SizedBox(
+                          width: 1,
+                          height: double.infinity,
+                        ),
+                      ),
+                    ],
+                    if (detail) ...[
+                      SizedBox(width: wide ? 344 : 322, child: list),
+                      ColoredBox(
+                        color: context.line,
+                        child: const SizedBox(
+                          width: 1,
+                          height: double.infinity,
+                        ),
+                      ),
+                      Expanded(
+                        child: AccountDetails(
+                          current,
+                          inline: true,
+                          key: ValueKey(current),
+                        ),
+                      ),
+                    ] else
+                      Expanded(child: list),
+                  ],
+                ),
+                const Align(
+                  alignment: Alignment.bottomCenter,
+                  child: UndoNotice(),
+                ),
+              ],
+            ),
+          ),
         ),
       ),
     );

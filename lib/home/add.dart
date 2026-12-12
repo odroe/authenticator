@@ -20,6 +20,7 @@ class const AddPage({
   super.key,
   final AccountEntry? target,
   final bool microsoft = false,
+  final QrSource? initial,
 }) extends StatefulWidget {
   @override
   State<AddPage> createState() => _AddPageState();
@@ -27,6 +28,16 @@ class const AddPage({
 
 class _AddPageState() extends State<AddPage> {
   bool busy = false;
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.initial != null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) start(widget.initial);
+      });
+    }
+  }
 
   Future<void> login() async {
     final key = await context.showPage<String>(const AccountEditor());
