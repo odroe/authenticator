@@ -14,9 +14,11 @@
 		1FFDEA3CD17D81804CD24DB6 /* ProviderVault.swift in Sources */ = {isa = PBXBuildFile; fileRef = CD76546DFA56E0183D4AAC23 /* ProviderVault.swift */; };
 		2B9F7FF08B4772CFB61ECB83 /* PasskeyArchive.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7ACE6B7B37C05DBCEF62BBC1 /* PasskeyArchive.swift */; };
 		331C808B294A63AB00263BE5 /* RunnerTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 331C807B294A618700263BE5 /* RunnerTests.swift */; };
+		380FE8837E95ED16D6F9EF25 /* PasskeyRecoveryView.swift in Sources */ = {isa = PBXBuildFile; fileRef = FEC7E7992DD79FB55C7A2F72 /* PasskeyRecoveryView.swift */; };
 		3B3967161E833CAA004F5970 /* AppFrameworkInfo.plist in Resources */ = {isa = PBXBuildFile; fileRef = 3B3967151E833CAA004F5970 /* AppFrameworkInfo.plist */; };
 		3F8494A05B98C30D53B208B3 /* WebAuthn.swift in Sources */ = {isa = PBXBuildFile; fileRef = 962099ACBAFFD906B2CD1DA3 /* WebAuthn.swift */; };
 		40BB52123706DD3BA9BAC883 /* Foundation.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 9B26C3CDF57D367AF435365F /* Foundation.framework */; };
+		4822F050A6A1DED74A760B9D /* RegistrationView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8BA891BAE18395E9F9A463A4 /* RegistrationView.swift */; };
 		48556FF114E06D17B9556CD0 /* Pods_CredentialProvider.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 90EDEF68C768500A33114E8A /* Pods_CredentialProvider.framework */; };
 		74858FAF1ED2DC5600515810 /* AppDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 74858FAE1ED2DC5600515810 /* AppDelegate.swift */; };
 		7884E8682EC3CC0700C636F2 /* SceneDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7884E8672EC3CC0400C636F2 /* SceneDelegate.swift */; };
@@ -102,6 +104,7 @@
 		7884E8672EC3CC0400C636F2 /* SceneDelegate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SceneDelegate.swift; sourceTree = "<group>"; };
 		7ACE6B7B37C05DBCEF62BBC1 /* PasskeyArchive.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = PasskeyArchive.swift; path = PasskeyArchive.swift; sourceTree = "<group>"; };
 		7AFA3C8E1D35360C0083082E /* Release.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; name = Release.xcconfig; path = Flutter/Release.xcconfig; sourceTree = "<group>"; };
+		8BA891BAE18395E9F9A463A4 /* RegistrationView.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = RegistrationView.swift; path = Provider/RegistrationView.swift; sourceTree = "<group>"; };
 		90EDEF68C768500A33114E8A /* Pods_CredentialProvider.framework */ = {isa = PBXFileReference; explicitFileType = wrapper.framework; includeInIndex = 0; path = Pods_CredentialProvider.framework; sourceTree = BUILT_PRODUCTS_DIR; };
 		962099ACBAFFD906B2CD1DA3 /* WebAuthn.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = WebAuthn.swift; path = Provider/WebAuthn.swift; sourceTree = "<group>"; };
 		9740EEB21CF90195004384FC /* Debug.xcconfig */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text.xcconfig; name = Debug.xcconfig; path = Flutter/Debug.xcconfig; sourceTree = "<group>"; };
@@ -118,6 +121,7 @@
 		CD76546DFA56E0183D4AAC23 /* ProviderVault.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = ProviderVault.swift; path = Provider/ProviderVault.swift; sourceTree = "<group>"; };
 		E37CF0E51F19B5394F6CA02B /* Login.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = Login.swift; path = Provider/Login.swift; sourceTree = "<group>"; };
 		FD05343138820F01F64D4C9E /* InfoPlist.xcstrings */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.json.xcstrings; path = InfoPlist.xcstrings; sourceTree = "<group>"; };
+		FEC7E7992DD79FB55C7A2F72 /* PasskeyRecoveryView.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = PasskeyRecoveryView.swift; path = PasskeyRecoveryView.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -156,6 +160,8 @@
 				CD76546DFA56E0183D4AAC23 /* ProviderVault.swift */,
 				0C78E922469CA0A4A56CE4B2 /* PickerView.swift */,
 				7ACE6B7B37C05DBCEF62BBC1 /* PasskeyArchive.swift */,
+				8BA891BAE18395E9F9A463A4 /* RegistrationView.swift */,
+				FEC7E7992DD79FB55C7A2F72 /* PasskeyRecoveryView.swift */,
 			);
 			name = "Apple credentials";
 			path = ../apple;
@@ -520,6 +526,7 @@
 				E2AE4415E291BA6535315835 /* AppleBridge.swift in Sources */,
 				7DCC4554D076D5E9293D1CD9 /* CloudVault.swift in Sources */,
 				2B9F7FF08B4772CFB61ECB83 /* PasskeyArchive.swift in Sources */,
+				380FE8837E95ED16D6F9EF25 /* PasskeyRecoveryView.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -535,6 +542,7 @@
 				1FFDEA3CD17D81804CD24DB6 /* ProviderVault.swift in Sources */,
 				CDD4E0110683188212C25452 /* PickerView.swift in Sources */,
 				1F32D8100600A1EB20CE9AA7 /* PasskeyArchive.swift in Sources */,
+				4822F050A6A1DED74A760B9D /* RegistrationView.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

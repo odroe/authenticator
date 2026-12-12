@@ -102,7 +102,12 @@ void main() {
     'link a device passkey, then remove it without losing the login',
     (tester) async {
       screen(tester, 390, 820);
-      const item = Passkey('opaque', 'example.invalid', 'mira');
+      final item = Passkey.fromMap({
+        'id': 'opaque',
+        'domain': 'example.invalid',
+        'username': 'mira',
+        'backup': 'file',
+      });
       device.keys = [item];
       device.verified = true;
       await tester.runAsync(() => session.start(reason: 'test'));
@@ -110,6 +115,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.byIcon(CupertinoIcons.trash), findsNothing);
       await tapText(tester, item.domain);
+      expect(find.text('Encrypted file recovery'), findsOneWidget);
       await tapText(tester, 'Create linked login');
       expect(field('Username'), findsNothing);
       await tester.enterText(field('Service'), 'Northwind');

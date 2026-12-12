@@ -2,6 +2,7 @@ import AuthenticationServices
 import CloudKit
 import Foundation
 import LocalAuthentication
+import SwiftUI
 import UniformTypeIdentifiers
 import Vision
 #if os(macOS)
@@ -15,6 +16,7 @@ import PhotosUI
 final class AppleBridge: NSObject {
     private let channel: FlutterMethodChannel
     private var exchange: Task<Void, Never>?
+    private var finishRecovery: ((Bool) -> Void)?
     #if os(iOS)
     private var pickerResult: CheckedContinuation<Data?, Error>?
     #endif
@@ -33,6 +35,8 @@ final class AppleBridge: NSObject {
         NSWorkspace.shared.notificationCenter.addObserver(self, selector: #selector(lock),
             name: NSWorkspace.willSleepNotification, object: nil)
         #else
+        NotificationCenter.default.addObserver(self, selector: #selector(closeRecovery),
+            name: UIApplication.didEnterBackgroundNotification, object: nil)
         NotificationCenter.default.addObserver(self, selector: #selector(lock),
             name: UIApplication.protectedDataWillBecomeUnavailableNotification, object: nil)
         #endif
@@ -44,6 +48,7 @@ final class AppleBridge: NSObject {
     }
 
     @objc private func lock() {
+        closeRecovery()
         exchange?.cancel()
         channel.invokeMethod("lock", arguments: nil)
     }
@@ -84,7 +89,13 @@ final class AppleBridge: NSObject {
                         return codes[0]
                     }.value)
                 case "passkeys":
-                    result(try Passkey.all().map { ["id": $0.id, "domain": $0.domain, "username": $0.username] })
+                    result(try Passkey.all().map {
+                        ["id": $0.id, "domain": $0.domain, "username": $0.username,
+                         "backup": $0.backup?.rawValue ?? "legacy"]
+                    })
+                case "restorePasskey" where SharedVault.connected:
+                    guard #available(iOS 17, macOS 14, *) else { throw VaultFailure.unsupported }
+                    try restore(result)
                 case "deletePasskey":
                     guard let id = call.arguments as? String,
                           let item = try Passkey.all().first(where: { $0.id == id }),
@@ -127,6 +138,42 @@ final class AppleBridge: NSObject {
         if call.method == "sync" || call.method == "enroll" { exchange = task }
     }
 
+    @objc private func closeRecovery() { finishRecovery?(false) }
+
+    #if os(iOS)
+    private func presenter() throws -> UIViewController {
+        let scenes = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
+        guard let root = scenes.first(where: { $0.activationState == .foregroundActive })?.keyWindow?.rootViewController,
+              root.presentedViewController == nil else { throw VaultFailure.unavailable }
+        return root
+    }
+    #endif
+
+    private func restore(_ result: @escaping FlutterResult) throws {
+        guard finishRecovery == nil else { throw VaultFailure.unavailable }
+        let view = PasskeyRecoveryView { [weak self] saved in self?.finishRecovery?(saved) }
+        #if os(macOS)
+        guard let root = NSApp.keyWindow?.contentViewController else { throw VaultFailure.unavailable }
+        let host = NSHostingController(rootView: view.frame(width: 410, height: 420))
+        finishRecovery = { [weak self, weak host, weak root] saved in
+            self?.finishRecovery = nil
+            if let host { root?.dismiss(host) }
+            result(saved)
+        }
+        root.presentAsSheet(host)
+        #else
+        let root = try presenter()
+        let host = UIHostingController(rootView: view)
+        host.modalPresentationStyle = .formSheet
+        host.isModalInPresentation = true
+        finishRecovery = { [weak self, weak root] saved in
+            self?.finishRecovery = nil
+            root?.dismiss(animated: true) { result(saved) }
+        }
+        root.present(host, animated: true)
+        #endif
+    }
+
     private func pickImage() async throws -> Data? {
         #if os(macOS)
         let panel = NSOpenPanel()
@@ -135,9 +182,8 @@ final class AppleBridge: NSObject {
         guard await panel.begin() == .OK, let url = panel.url else { return nil }
         return try Data(contentsOf: url, options: .mappedIfSafe)
         #else
-        let scenes = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
-        guard let root = scenes.first(where: { $0.activationState == .foregroundActive })?.keyWindow?.rootViewController,
-              root.presentedViewController == nil, pickerResult == nil else { throw VaultFailure.unavailable }
+        let root = try presenter()
+        guard pickerResult == nil else { throw VaultFailure.unavailable }
         var config = PHPickerConfiguration()
         config.filter = .images
         config.selectionLimit = 1

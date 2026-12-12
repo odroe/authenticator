@@ -12,14 +12,24 @@ struct Choice: Identifiable {
     let title: String
     let detail: String
     let icon: String
-    var summary: SaveSummary? = nil
     let use: () throws -> Void
 }
 
+enum PickerContent {
+    case choices([Choice])
+    case save(Choice, SaveSummary)
+    case register(PasskeyArchive, (Passkey) throws -> Void)
+
+    var lifetime: UInt64 {
+        if case .register = self { return 180 }
+        return 60
+    }
+}
+
 struct PickerView: View {
-    let load: () async throws -> [Choice]
+    let load: () async throws -> PickerContent
     let cancel: () -> Void
-    @State private var choices: [Choice]?
+    @State private var content: PickerContent?
     @State private var message: LocalizedStringKey?
     @State private var query = ""
     @State private var completed = false
@@ -39,14 +49,23 @@ struct PickerView: View {
             }
             if let message {
                 notice(message, icon: "exclamationmark.shield")
-            } else if let choices {
-                if choices.isEmpty {
+            } else if let content {
+                switch content {
+                case .choices(let choices) where choices.isEmpty:
                     notice("No matching credential. Check the website and account in Open Authenticator.",
                            icon: "magnifyingglass")
-                } else if let first = choices.first, let summary = first.summary {
-                    confirmation(first, summary)
-                } else {
+                case .choices(let choices):
                     list(choices)
+                case .save(let choice, let summary):
+                    confirmation(choice, summary)
+                case .register(let archive, let finish):
+                    RegistrationView(archive: archive, accent: accent) { method in
+                        guard !completed, self.content != nil else { return }
+                        var passkey = archive.descriptor
+                        passkey.backup = method
+                        try finish(passkey)
+                        completed = true
+                    }
                 }
             } else {
                 Spacer()
@@ -57,10 +76,11 @@ struct PickerView: View {
         .padding(20)
         .task {
             do {
-                choices = try await load()
-                try await Task.sleep(nanoseconds: 60_000_000_000)
+                let request = try await load()
+                content = request
+                try await Task.sleep(nanoseconds: request.lifetime * 1_000_000_000)
                 if !completed {
-                    choices = nil
+                    content = nil
                     cancel()
                 }
             }

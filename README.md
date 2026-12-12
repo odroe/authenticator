@@ -17,7 +17,7 @@
 - **Create a password.** Generate one in the editor. A local review finds reused, short and single-character passwords without sending them to a remote service.
 - **Set up verification.** Scan a QR code, choose an image, paste a setup link or enter the key. Review TOTP, HOTP or Steam Guard settings before saving. Google Authenticator transfers and guided Microsoft account setup are supported.
 - **Keep recovery codes separate from daily use.** Copying leaves the code intact. Mark it used after the service accepts it.
-- **Use a passkey.** In a provisioned Apple build, enable Open Authenticator in AutoFill, then create a passkey from the website or app. Open its details to see linked logins or create one with the same site and username. The private key stays on that device.
+- **Use a passkey.** In a provisioned Apple build, enable Open Authenticator in AutoFill, then create a passkey from the website or app. Save the encrypted `.oapasskey` file somewhere accessible from a second device. Keep its password separately. On the new device, choose **Passkeys → Restore from file**. The same website and username link a passkey to a saved login.
 
 ## Platform support
 
@@ -31,7 +31,7 @@
 
 ¹ Requires the [Connected build and Apple capabilities](docs/APPLE.md). A regular checkout builds the local edition. The provider and iCloud integration still need signed, multi-device acceptance testing.
 
-Local storage uses SQLCipher even with app lock off. Enable **Settings → App lock** to require device authentication. Sync propagates edits and deletions. Keep an independent way to recover each account, especially before replacing a device. Passkeys, HOTP logins, list order and app lock stay local. [Read about migration, conflicts and key loss](docs/SECURITY.md).
+Local storage uses SQLCipher even with app lock off. Enable **Settings → App lock** to require device authentication. Sync propagates edits and deletions. Keep an independent way to recover each account, especially before replacing a device. Vault sync excludes passkeys, HOTP logins, list order and app lock. [Read about migration, conflicts and key loss](docs/SECURITY.md).
 
 On Mac, use **⌘F** to search, **⌘N** to add, **⌘G** to generate a password, **⌘,** for settings and **⌘L** to lock or set up a lock.
 

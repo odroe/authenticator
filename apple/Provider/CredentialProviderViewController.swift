@@ -1,5 +1,4 @@
 import AuthenticationServices
-import CryptoKit
 import LocalAuthentication
 import SwiftUI
 
@@ -34,8 +33,12 @@ final class CredentialProviderViewController: ASCredentialProviderViewController
     #endif
 
     private func present(_ choices: @escaping (LAContext) throws -> [Choice]) {
+        presentRequest { .choices(try choices($0)) }
+    }
+
+    private func presentRequest(_ request: @escaping (LAContext) throws -> PickerContent) {
         #if os(macOS)
-        preferredContentSize = CGSize(width: 440, height: 360)
+        preferredContentSize = CGSize(width: 460, height: 480)
         #endif
         prepared = PickerView(load: {
             guard SharedVault.connected else { throw VaultFailure.unavailable }
@@ -48,7 +51,7 @@ final class CredentialProviderViewController: ASCredentialProviderViewController
                 throw VaultFailure.cancelled
             }
             try Task.checkCancellation()
-            return try choices(context)
+            return try request(context)
         }, cancel: { [weak self] in self?.fail(.userCanceled) })
         showPicker()
     }
@@ -117,7 +120,7 @@ final class CredentialProviderViewController: ASCredentialProviderViewController
     override func prepareInterface(for request: ASSavePasswordRequest) {
         guard request.event == .userInitiated || request.event == .formDidDisappear,
               let site = request.serviceIdentifier.loginSite else { return fail(.failed) }
-        present { [weak self] _ in
+        presentRequest { [weak self] _ in
             let change = ProviderVault.PasswordChange(site: site, user: request.credential.user,
                                                       password: request.credential.password)
             let target = try ProviderVault.shared().target(for: change)
@@ -127,13 +130,13 @@ final class CredentialProviderViewController: ASCredentialProviderViewController
                                         ? "Save this login in your encrypted vault?"
                                         : "Only the password will change. Your codes and notes will stay the same.",
                                       deviceOnly: target?.deviceOnly == true)
-            return [Choice(title: action, detail: site.address,
-                           icon: target == nil ? "plus.circle.fill" : "key.fill",
-                           summary: summary) { [weak self] in
+            let choice = Choice(title: action, detail: site.address,
+                                icon: target == nil ? "plus.circle.fill" : "key.fill") { [weak self] in
                 guard let self else { throw VaultFailure.cancelled }
                 try ProviderVault.shared().save(change, replacing: target)
                 self.extensionContext.completeSavePasswordRequest(completionHandler: nil)
-            }]
+            }
+            return .save(choice, summary)
         }
     }
     #endif
@@ -191,11 +194,11 @@ final class CredentialProviderViewController: ASCredentialProviderViewController
 
     @available(iOS 17, macOS 14, *)
     private func assertions(domain: String, allowed: [Data], hash: Data, context: LAContext) throws -> [Choice] {
-        try Passkey.all().compactMap { key in
-            guard key.domain == domain, allowed.isEmpty || allowed.contains(key.credentialID) else { return nil }
+        try Passkey.available(for: domain).compactMap { key in
+            guard allowed.isEmpty || allowed.contains(key.credentialID) else { return nil }
             return Choice(title: key.username, detail: String(localized: "Passkey") + " · " + domain,
                           icon: "person.badge.key.fill") { [weak self] in
-                let response = try WebAuthn.assertion(domain: domain, hash: hash, key: key.privateKey(context: context))
+                let response = try WebAuthn.assertion(key, hash: hash, key: key.privateKey(context: context))
                 let credential = ASPasskeyAssertionCredential(
                     userHandle: key.userHandle, relyingParty: domain, signature: response.signature,
                     clientDataHash: hash, authenticatorData: response.auth, credentialID: key.credentialID)
@@ -206,37 +209,32 @@ final class CredentialProviderViewController: ASCredentialProviderViewController
 
     @available(iOS 17, macOS 14, *)
     override func prepareInterface(forPasskeyRegistration registrationRequest: ASCredentialRequest) {
-        present { [weak self] _ in
+        presentRequest { [weak self] _ in
             guard let request = registrationRequest as? ASPasskeyCredentialRequest,
                   let identity = request.credentialIdentity as? ASPasskeyCredentialIdentity,
                   request.supportedAlgorithms.contains(.ES256),
                   request.clientDataHash.count == 32, !identity.relyingPartyIdentifier.isEmpty,
                   (1...64).contains(identity.userHandle.count) else { throw VaultFailure.unsupported }
             let domain = identity.relyingPartyIdentifier
-            let existing = try Passkey.all().filter { $0.domain == domain }
+            let existing = try Passkey.available(for: domain)
             if #available(iOS 18, macOS 15, *),
                request.excludedCredentials?.contains(where: { descriptor in
                    existing.contains { $0.credentialID == descriptor.credentialID }
                }) == true {
                 self?.fail(.matchedExcludedCredential)
-                return []
+                return .choices([])
             }
             if existing.contains(where: { $0.userHandle == identity.userHandle }) { throw VaultFailure.duplicate }
-            return [Choice(title: String(localized: "Create a passkey on this device only"),
-                           detail: "\(identity.userName) · \(domain)",
-                           icon: "person.badge.key.fill") { [weak self] in
+            let archive = PasskeyArchive(domain: domain, username: identity.userName, userHandle: identity.userHandle)
+            return .register(archive) { [weak self] passkey in
                 guard let self else { throw VaultFailure.cancelled }
-                let key = P256.Signing.PrivateKey()
-                let result = WebAuthn.registration(domain: domain, key: key.publicKey)
-                let passkey = Passkey(domain: domain, username: identity.userName, userHandle: identity.userHandle,
-                                      credentialID: result.id)
-                try passkey.store(key)
+                let object = try WebAuthn.registration(passkey, key: archive.key.publicKey)
+                try passkey.store(archive.key)
                 let credential = ASPasskeyRegistrationCredential(
                     relyingParty: domain, clientDataHash: request.clientDataHash,
-                    credentialID: result.id, attestationObject: result.object)
-                ASCredentialIdentityStore.shared.saveCredentialIdentities([passkey.identity]) { _, _ in }
+                    credentialID: passkey.credentialID, attestationObject: object)
                 self.extensionContext.completeRegistrationRequest(using: credential, completionHandler: nil)
-            }]
+            }
         }
     }
 }

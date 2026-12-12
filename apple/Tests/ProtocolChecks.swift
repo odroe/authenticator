@@ -51,22 +51,24 @@ struct ProtocolChecks {
         let domain = "example.invalid"
         let restored = try verifyPasskeyFile(domain: domain)
         let key = restored.key
-        let registration = WebAuthn.registration(domain: domain, key: key.publicKey)
-        precondition(registration.id == restored.descriptor.credentialID)
-        let auth = Data(registration.object.suffix(164))
+        var item = restored.descriptor
+        precondition((try? WebAuthn.registration(item, key: key.publicKey)) == nil)
+        item.backup = .file
+        let registration = try WebAuthn.registration(item, key: key.publicKey)
+        let auth = Data(registration.suffix(164))
         precondition(auth.prefix(32) == Data(SHA256.hash(data: Data(domain.utf8))))
-        precondition(auth[32] == 0x45 && auth[53] == 0 && auth[54] == 32)
-        precondition(auth[55..<87] == registration.id)
+        precondition(auth[32] == 0x5d && auth[53] == 0 && auth[54] == 32)
+        precondition(auth[55..<87] == item.credentialID)
         let cose = Data(auth.suffix(77))
         precondition(cose.prefix(10) == Data([0xa5, 1, 2, 3, 0x26, 0x20, 1, 0x21, 0x58, 32]))
         let publicKey = try P256.Signing.PublicKey(
             x963Representation: Data([4]) + cose[10..<42] + cose.suffix(32))
         let hash = Data(SHA256.hash(data: Data("synthetic challenge".utf8)))
-        let response = try WebAuthn.assertion(domain: domain, hash: hash, key: key)
+        let response = try WebAuthn.assertion(item, hash: hash, key: key)
         let signature = try P256.Signing.ECDSASignature(derRepresentation: response.signature)
-        precondition(response.auth.count == 37 && response.auth[32] == 5)
+        precondition(response.auth.count == 37 && response.auth[32] == 0x1d)
         precondition(publicKey.isValidSignature(signature, for: response.auth + hash))
-        let unrelated = WebAuthn.authenticatorData(domain: "other.invalid", registration: false)
+        let unrelated = Data(SHA256.hash(data: Data("other.invalid".utf8))) + response.auth.suffix(5)
         precondition(!publicKey.isValidSignature(signature, for: unrelated + hash))
 
         let token = Token(type: "TOTP", format: "decimal", algorithm: "sha1",

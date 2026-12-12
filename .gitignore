@@ -56,3 +56,4 @@ app.*.map.json
 *.hivec
 vault.db*
 *.oab
+*.oapasskey

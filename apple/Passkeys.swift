@@ -48,7 +48,12 @@ struct Passkey: Codable, Equatable {
         }
     }
 
+    static func available(for domain: String) throws -> [Passkey] {
+        try all().filter { $0.domain == domain && $0.backup != nil }
+    }
+
     func store(_ privateKey: P256.Signing.PrivateKey) throws {
+        guard backup != nil else { throw VaultFailure.unsupported }
         var request = try Self.query()
         request[kSecAttrAccount as String] = id
         request[kSecAttrGeneric as String] = try JSONEncoder().encode(self)
@@ -57,8 +62,13 @@ struct Passkey: Codable, Equatable {
             nil, kSecAttrAccessibleWhenUnlockedThisDeviceOnly, .userPresence, nil
         ) else { throw VaultFailure.unavailable }
         request[kSecAttrAccessControl as String] = access
-        guard SecItemAdd(request as CFDictionary, nil) == errSecSuccess else {
-            throw VaultFailure.unavailable
+        switch SecItemAdd(request as CFDictionary, nil) {
+        case errSecSuccess:
+            if #available(iOS 17.0, macOS 14.0, *) {
+                ASCredentialIdentityStore.shared.saveCredentialIdentities([identity]) { _, _ in }
+            }
+        case errSecDuplicateItem: throw VaultFailure.duplicate
+        default: throw VaultFailure.unavailable
         }
     }
 

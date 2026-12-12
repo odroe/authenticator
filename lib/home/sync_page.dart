@@ -133,8 +133,8 @@ class const SyncPage(final VaultSync sync, {super.key})
         ),
         Message(
           context.t(
-            'HOTP logins, passkeys, list order and app lock stay on this device. Changes and deletions sync too. Keep an independent way to recover each account.',
-            'HOTP 账号、通行密钥、列表顺序和应用锁设置仅保存在本机。删除操作也会同步，请保留独立的账号恢复方式。',
+            'This sync excludes HOTP logins, passkeys, list order and app lock. Deletions sync too. Keep an independent way to recover each account.',
+            '本项同步不包含 HOTP 账号、通行密钥、列表顺序和应用锁。删除操作也会同步，请保留独立的账号恢复方式。',
           ),
         ),
       ]);

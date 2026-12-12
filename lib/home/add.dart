@@ -139,8 +139,8 @@ class _AddPageState() extends State<AddPage> {
                     CupertinoIcons.person_crop_circle_badge_checkmark,
                     context.t('Passkeys', '通行密钥'),
                     subtitle: context.t(
-                      'Register from an app or website',
-                      '从应用或网站注册',
+                      'Register on a website or restore a passkey',
+                      '从网站注册或恢复已有通行密钥',
                     ),
                     action: () => context.showPage<void>(const PasskeysPage()),
                   ),

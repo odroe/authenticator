@@ -18,11 +18,14 @@ enum LockAfter(final Duration? delay) {
   fifteenMinutes(Duration(minutes: 15)),
 }
 
+enum PasskeyBackup() { legacy, file, iCloud }
+
 class const Passkey(
   final String id,
   final String domain,
-  final String username,
-) {
+  final String username, {
+  final PasskeyBackup backup = .legacy,
+}) {
   LoginIdentity get identity =>
       (domain: domain.toLowerCase(), username: username);
 
@@ -30,6 +33,7 @@ class const Passkey(
     data['id'] as String,
     data['domain'] as String,
     data['username'] as String,
+    backup: PasskeyBackup.values.byName(data['backup'] as String),
   );
 }
 

@@ -9,6 +9,7 @@ Keep a working sign-in method outside this app. If you keep a password, its seco
 | `Vault/vault.db` | Login records, notes, favorites, recovery codes, OTP parameters, order, local preferences and sync state | Encrypted together with SQLCipher. File names, sizes and modification times remain observable. |
 | Platform secure storage | Random local database key and lock policy | Kept separately from the database. A missing key or policy on an existing vault blocks opening it. |
 | Apple credential provider | Interactive access to matching logins and device passkeys, confirmed password saves on iOS 26.2+ | Available only to provisioned builds. The extension verifies the device owner independently of the app's timeout. |
+| Passkey file | One encrypted P-256 private key, site, username, opaque user handle and credential ID | The user chooses the file location and password. Anyone who obtains both can use the passkey. |
 | Private CloudKit zone | Optional encrypted account records, tombstones and a key verifier | The sync key travels separately through iCloud Keychain. Record IDs, approximate sizes, counts and change timing can be visible to the service. |
 
 The [store](../lib/storage/account_store.dart) passes a random 32-byte raw key to SQLCipher, checks for actual cipher support before writing, uses memory for SQLite temporary storage and checks the database on open. [SQLCipher's page encryption and authentication](https://www.zetetic.net/sqlcipher/design/) cover the database including its indexes. The local unit of integrity is a database page. A valid older copy of the entire file can still be replayed. There is no external monotonic counter or independent signature per row.
@@ -16,6 +17,12 @@ The [store](../lib/storage/account_store.dart) passes a random 32-byte raw key t
 - On iOS, the database key uses the [unlocked, device-only Keychain class](https://developer.apple.com/documentation/security/ksecattraccessiblewhenunlockedthisdeviceonly). The provisioned Mac app uses the shared data-protection Keychain. A local Mac build uses the login Keychain, whose availability and access prompts depend on the user's keychain settings.
 - On Android, `flutter_secure_storage` uses AES-GCM for stored values and [Android Keystore](https://developer.android.com/privacy-and-security/keystore) for key protection. Automatic reset on error is disabled. Hardware protection depends on the device.
 - The Apple vault directory is marked as excluded from backup. Android disables app backup and excludes app files, databases and preferences from cloud backup and device transfer. Do not depend on an OS backup, reinstallation or a copied database to recover device-bound secrets.
+
+## Recovering a passkey
+
+Save each `.oapasskey` file somewhere accessible after losing the device. Keep its unique password separately. File recovery restores one passkey. It does not include a login password, codes or other vault contents. Verify sign-in from a second device before relying on the file. A document saved only on a lost device cannot help. The app cannot reset a forgotten file password or detect deletion of a copy held elsewhere.
+
+[OAPK v1](../apple/PasskeyArchive.swift) uses a random 16-byte salt, PBKDF2-HMAC-SHA256 with [600,000 iterations](https://cheatsheetseries.owasp.org/cheatsheets/Password_Storage_Cheat_Sheet.html#pbkdf2) and the NFC-normalized UTF-8 password. AES-256-GCM authenticates the header and salt with the ciphertext. The default file name includes a short public credential ID prefix. A copied file permits offline password guesses. Prefer a long, randomly generated password. Keep another sign-in method while registering or restoring a passkey.
 
 ## Access and disclosure
 
@@ -36,11 +43,11 @@ Passwords and recovery codes in the detail view are hidden until revealed. They 
 
 If opening fails, keep the files intact. Retry after unlocking the device, restoring access to its original keychain and making free space. If the vault moved into an Apple App Group, use a build with the original group and signing identity. Do not uninstall, clear storage, downgrade or replace the key. A lost database key cannot be recreated from biometrics. If recovery fails, use the service's account recovery process. There is no portable whole-vault export or restore workflow.
 
-Deleting an account commits immediately. Only the most recent deletion can be undone, for 12 seconds in the unlocked session. Locking, exit or another deletion ends the opportunity. Undo restores the original ID, ordinal position where possible, OTP counter and other fields. It cannot overwrite a reused ID. Deleting a login keeps its device passkeys. Deleting a passkey removes the private key on that device and leaves the site's registration in place.
+Deleting an account commits immediately. Only the most recent deletion can be undone, for 12 seconds in the unlocked session. Locking, exit or another deletion ends the opportunity. Undo restores the original ID, ordinal position where possible, OTP counter and other fields. It cannot overwrite a reused ID. Deleting a login keeps its device passkeys. Deleting a passkey removes the private key on that device. The website registration, other devices and independent recovery files remain. Revoke the registration at the website if you lose a copy.
 
 ## Sync, conflicts and loss
 
-Sync is opt-in on each supported Apple device. It copies passwords, usernames, websites, notes, favorites, recovery codes, TOTP and Steam Guard settings. App lock, sort order and passkeys stay local. **An entire login containing HOTP stays local** to avoid two devices advancing the same counter offline. Converting a synced entry to HOTP removes the previous cloud copy. Removing HOTP makes the remaining login eligible again.
+Sync is opt-in on each supported Apple device. It copies passwords, usernames, websites, notes, favorites, recovery codes, TOTP and Steam Guard settings. This exchange excludes app lock, sort order and passkeys. **An entire login containing HOTP stays local** to avoid two devices advancing the same counter offline. Converting a synced entry to HOTP removes the previous cloud copy. Removing HOTP makes the remaining login eligible again.
 
 The app compares independent random IDs, never display names. Separate additions can have identical labels. A local deletion becomes an encrypted tombstone for a previously shared ID. A missing record does not imply deletion. Offline edits remain queued in the encrypted database.
 

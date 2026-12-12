@@ -12,6 +12,17 @@
         }
       }
     },
+    "Can you access this file from another device? Keep its password separately. You need both to recover this passkey.": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "其他设备也能访问这份文件吗？请单独保管文件密码，恢复通行密钥时两者缺一不可。"
+          }
+        }
+      }
+    },
     "Cancel": {
       "extractionState": "manual",
       "localizations": {
@@ -34,6 +45,17 @@
         }
       }
     },
+    "Check the file and password, then try again.": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "请核对文件和密码后重试。"
+          }
+        }
+      }
+    },
     "Check the website and username in Open Authenticator before saving this password.": {
       "extractionState": "manual",
       "localizations": {
@@ -41,6 +63,83 @@
           "stringUnit": {
             "state": "translated",
             "value": "请先在 Open Authenticator 中核对网站和用户名，再保存此密码。"
+          }
+        }
+      }
+    },
+    "Check the website and username. Verify your identity to add this passkey to this device.": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "请核对网站和用户名。验证身份后，此通行密钥将添加到这台设备。"
+          }
+        }
+      }
+    },
+    "Choose another file": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "选择其他文件"
+          }
+        }
+      }
+    },
+    "Choose file": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "选择文件"
+          }
+        }
+      }
+    },
+    "Choose the encrypted .oapasskey file saved during registration. You will need the password you set for it.": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "选择创建通行密钥时保存的 .oapasskey 加密文件，并输入当时设置的文件密码。"
+          }
+        }
+      }
+    },
+    "Could not read this file.": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "无法读取此文件。"
+          }
+        }
+      }
+    },
+    "Could not save the file. Try a different location.": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "无法保存文件，请换个位置重试。"
+          }
+        }
+      }
+    },
+    "Could not save this passkey on your device. Check the site before retrying.": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "无法在此设备保存通行密钥。请先在网站核对注册状态，再重试。"
           }
         }
       }
@@ -56,17 +155,6 @@
         }
       }
     },
-    "Create a passkey on this device only": {
-      "extractionState": "manual",
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "仅在此设备上创建通行密钥"
-          }
-        }
-      }
-    },
     "Delete passkey": {
       "extractionState": "manual",
       "localizations": {
@@ -74,6 +162,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "删除通行密钥"
+          }
+        }
+      }
+    },
+    "File password": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "文件密码"
           }
         }
       }
@@ -144,6 +243,17 @@
         }
       }
     },
+    "Passkey not restored. Verify your identity and try again.": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "未恢复通行密钥。请重新验证身份再试。"
+          }
+        }
+      }
+    },
     "Password": {
       "extractionState": "manual",
       "localizations": {
@@ -151,6 +261,72 @@
           "stringUnit": {
             "state": "translated",
             "value": "密码"
+          }
+        }
+      }
+    },
+    "Passwords do not match.": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "两次输入的密码不一致。"
+          }
+        }
+      }
+    },
+    "Repeat file password": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "再次输入文件密码"
+          }
+        }
+      }
+    },
+    "Restore passkey": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "恢复通行密钥"
+          }
+        }
+      }
+    },
+    "Review passkey": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "核对通行密钥"
+          }
+        }
+      }
+    },
+    "Save an encrypted copy of this passkey in iCloud Drive or on another device. Choose a unique file password of at least 15 characters.": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "将通行密钥的加密副本保存至 iCloud 云盘或其他设备。请设置至少 15 个字符的独立文件密码。"
+          }
+        }
+      }
+    },
+    "Save encrypted file": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "保存加密文件"
           }
         }
       }
@@ -177,6 +353,17 @@
         }
       }
     },
+    "Save to another location": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "另存到其他位置"
+          }
+        }
+      }
+    },
     "Search accounts": {
       "extractionState": "manual",
       "localizations": {
@@ -195,6 +382,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "这条登录信息已变更。请在 Open Authenticator 中核对后重试。"
+          }
+        }
+      }
+    },
+    "This passkey is already on this device.": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "此设备上已有这把通行密钥。"
           }
         }
       }
@@ -243,6 +441,17 @@
         }
       }
     },
+    "Verify and restore": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "验证身份并恢复"
+          }
+        }
+      }
+    },
     "Verifying your identity…": {
       "extractionState": "manual",
       "localizations": {
@@ -250,6 +459,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "正在验证身份…"
+          }
+        }
+      }
+    },
+    "Yes, create passkey": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "确认可访问，创建通行密钥"
           }
         }
       }

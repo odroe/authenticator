@@ -11,6 +11,24 @@ import 'account_details.dart';
 import 'account_editor.dart';
 
 class const PasskeyGuide({super.key}) extends StatelessWidget {
+  Future<void> restore(BuildContext context) async {
+    final session = SessionScope.maybeOf(context)!;
+    try {
+      final saved = await vaultPlatform.invokeMethod<bool>('restorePasskey');
+      if (saved != true || !context.mounted) return;
+      await session.refreshPasskeys();
+      if (context.mounted) {
+        await context.alert(context.t('Passkey restored', '已恢复通行密钥'));
+      }
+    } catch (_) {
+      if (context.mounted) {
+        await context.alert(
+          context.t('Unable to restore passkey.', '无法恢复通行密钥。'),
+        );
+      }
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final session = SessionScope.maybeOf(context);
@@ -54,8 +72,8 @@ class const PasskeyGuide({super.key}) extends StatelessWidget {
           if (available) ...[
             Text(
               context.t(
-                'The private key stays on this device. Keep another sign-in method before changing devices.',
-                '私钥仅保存在此设备。更换设备前，请保留其他登录方式。',
+                'Keep the encrypted file and its password separately. You need both to recover a passkey on another device.',
+                '请分开保管加密文件与文件密码。在其他设备恢复通行密钥时两者缺一不可。',
               ),
               style: context.type(14, color: context.ink),
             ),
@@ -76,6 +94,12 @@ class const PasskeyGuide({super.key}) extends StatelessWidget {
                 }
               },
             ),
+            Center(
+              child: CupertinoButton(
+                onPressed: () => restore(context),
+                child: Text(context.t('Restore from file', '从文件恢复')),
+              ),
+            ),
           ],
         ],
       ),
@@ -91,7 +115,12 @@ class const PasskeyRow(final Passkey item, {super.key, final String? origin})
     child: OptionRow(
       CupertinoIcons.person_crop_circle_badge_checkmark,
       item.domain,
-      subtitle: item.username,
+      subtitle: item.backup == .legacy
+          ? context.t(
+              '${item.username} · Unavailable',
+              '${item.username} · 不可用',
+            )
+          : item.username,
       action: () =>
           context.showPage<void>(PasskeyDetails(item, origin: origin)),
     ),
@@ -108,8 +137,8 @@ class const PasskeyDetails(
     final confirmed = await context.confirm(
       title: context.t('Delete this passkey?', '删除此通行密钥？'),
       detail: context.t(
-        '${item.domain} · ${item.username}\nThis permanently removes this device’s private key. Check another sign-in method first. The registration remains on the website.',
-        '${item.domain} · ${item.username}\n这会永久删除此设备上的私钥。请先确认有其他登录方式，网站上的注册记录仍会保留。',
+        '${item.domain} · ${item.username}\nThis permanently removes the private key from this device. Check another sign-in method first. Website registrations and backup copies remain.',
+        '${item.domain} · ${item.username}\n这会永久删除本机私钥。请先确认有其他登录方式，网站上的注册记录与备份副本仍会保留。',
       ),
       action: context.t('Delete passkey', '删除通行密钥'),
       destructive: true,
@@ -148,7 +177,11 @@ class const PasskeyDetails(
       ),
       const SizedBox(height: 12),
       Text(
-        context.t('On this device only', '仅限此设备'),
+        switch (item.backup) {
+          .legacy => context.t('Unavailable for AutoFill', '无法用于自动填充'),
+          .file => context.t('Encrypted file recovery', '使用加密文件恢复'),
+          .iCloud => context.t('iCloud recovery', '使用 iCloud 恢复'),
+        },
         style: context.type(20, weight: .w600),
         textAlign: TextAlign.center,
       ),
@@ -161,6 +194,17 @@ class const PasskeyDetails(
             CredentialValue(context.t('Username', '用户名'), item.username),
           ],
         ),
+      ),
+      Message(
+        item.backup == .legacy
+            ? context.t(
+                'This older key has no backup and cannot be used with Apple AutoFill. Check your account on the website, create a new passkey and test it before removing this key.',
+                '此旧版密钥没有备份，无法用于 Apple 自动填充。请前往网站核对账号，创建新通行密钥并测试登录后再移除此项。',
+              )
+            : context.t(
+                'Check the website to confirm registration. If creation failed, remove this copy before retrying.',
+                '请在网站核对注册状态。如果网站未完成注册，先移除此项再重新创建。',
+              ),
       ),
       Heading(context.t('Linked logins', '关联登录账号')),
       Panel(

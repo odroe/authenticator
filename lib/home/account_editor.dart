@@ -184,8 +184,8 @@ class _AccountEditorState()
           ),
           Message(
             context.t(
-              'This login uses the same site and username. Its passkey stays on this device.',
-              '登录账号将使用相同的网站和用户名，通行密钥仍仅保存在此设备。',
+              'The same website and username link this login to your passkey. They are saved separately.',
+              '网站和用户名相同的登录账号会关联此通行密钥，两者独立保存。',
             ),
           ),
         ] else

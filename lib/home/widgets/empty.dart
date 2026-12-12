@@ -1,5 +1,6 @@
 import 'package:cupertino_ui/cupertino_ui.dart';
 
+import '../../session.dart';
 import '../../ui/design.dart';
 import '../../ui/mark.dart';
 
@@ -26,10 +27,15 @@ class const Welcome(
             ),
             const SizedBox(height: 12),
             Text(
-              context.t(
-                'Keep passwords, verification codes and recovery codes together for each account.',
-                '把密码、验证码和恢复码保存在同一个账号里。',
-              ),
+              SessionScope.maybeOf(context)?.supportsPasskeys == true
+                  ? context.t(
+                      'Keep passwords, verification codes, passkeys and recovery codes together for each account.',
+                      '按账号管理密码、验证码、通行密钥和恢复码。',
+                    )
+                  : context.t(
+                      'Keep passwords, verification codes and recovery codes together for each account.',
+                      '把密码、验证码和恢复码保存在同一个账号里。',
+                    ),
               style: context
                   .type(16, color: context.muted)
                   .copyWith(height: 1.45),
