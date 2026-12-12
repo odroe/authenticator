@@ -30,6 +30,7 @@
 		A5772B872B6C03412178A663 /* CredentialProviderViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = B6775D2D69FB948A1DC2D57D /* CredentialProviderViewController.swift */; };
 		C646C09BC5E5F6DCBBA5F82D /* SharedVault.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0AE7EF98BB50BD2887E39D5F /* SharedVault.swift */; };
 		CA60F28FEA968CDA20EC71F8 /* Passkeys.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3AE0AD6C97A5A69433A76E1F /* Passkeys.swift */; };
+		CDD4E0110683188212C25452 /* PickerView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0C78E922469CA0A4A56CE4B2 /* PickerView.swift */; };
 		E2AE4415E291BA6535315835 /* AppleBridge.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9B45D6D550BD1639DD83AC03 /* AppleBridge.swift */; };
 		E358BEB78D7CE5767D939144 /* CredentialProvider.appex in Embed App Extensions */ = {isa = PBXBuildFile; fileRef = 0B656BD6F6C5465D66CB2FCD /* CredentialProvider.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 		EDC0718F7462394A94A60E24 /* Localizable.xcstrings in Resources */ = {isa = PBXBuildFile; fileRef = 654849648F91336E35693D30 /* Localizable.xcstrings */; };
@@ -80,6 +81,7 @@
 		03AB8BBAD5FDE3CF3C3FB34C /* Pods-Runner.profile.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-Runner.profile.xcconfig"; path = "Target Support Files/Pods-Runner/Pods-Runner.profile.xcconfig"; sourceTree = "<group>"; };
 		0AE7EF98BB50BD2887E39D5F /* SharedVault.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = SharedVault.swift; sourceTree = "<group>"; };
 		0B656BD6F6C5465D66CB2FCD /* CredentialProvider.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = CredentialProvider.appex; sourceTree = BUILT_PRODUCTS_DIR; };
+		0C78E922469CA0A4A56CE4B2 /* PickerView.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = PickerView.swift; path = Provider/PickerView.swift; sourceTree = "<group>"; };
 		11C76A37117F4500EC1AA44F /* Pods-Runner.release.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-Runner.release.xcconfig"; path = "Target Support Files/Pods-Runner/Pods-Runner.release.xcconfig"; sourceTree = "<group>"; };
 		1498D2321E8E86230040F4C2 /* GeneratedPluginRegistrant.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = GeneratedPluginRegistrant.h; sourceTree = "<group>"; };
 		1498D2331E8E89220040F4C2 /* GeneratedPluginRegistrant.m */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.objc; path = GeneratedPluginRegistrant.m; sourceTree = "<group>"; };
@@ -149,6 +151,7 @@
 				654849648F91336E35693D30 /* Localizable.xcstrings */,
 				FD05343138820F01F64D4C9E /* InfoPlist.xcstrings */,
 				CD76546DFA56E0183D4AAC23 /* ProviderVault.swift */,
+				0C78E922469CA0A4A56CE4B2 /* PickerView.swift */,
 			);
 			name = "Apple credentials";
 			path = ../apple;
@@ -525,6 +528,7 @@
 				7A2400D368B2D05AFA9F8DF0 /* Login.swift in Sources */,
 				3F8494A05B98C30D53B208B3 /* WebAuthn.swift in Sources */,
 				1FFDEA3CD17D81804CD24DB6 /* ProviderVault.swift in Sources */,
+				CDD4E0110683188212C25452 /* PickerView.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

@@ -35,6 +35,7 @@
 		5FEA0FED533B116F3890846A /* Pods_RunnerTests.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 4162499E7EBBB7A0709E8D3B /* Pods_RunnerTests.framework */; };
 		67399FD6F40DA80D4E40B645 /* WebAuthn.swift in Sources */ = {isa = PBXBuildFile; fileRef = E9AFC0AF633C688E9C6AB5C7 /* WebAuthn.swift */; };
 		687167C5B0FD29DC8C249376 /* Login.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1BC36DDFE792310BC669B355 /* Login.swift */; };
+		6913473072E81CFCFC99599E /* PickerView.swift in Sources */ = {isa = PBXBuildFile; fileRef = D30E489743ACC6ACD235525D /* PickerView.swift */; };
 		70926F1FA444C9FA7E0F3781 /* Passkeys.swift in Sources */ = {isa = PBXBuildFile; fileRef = CC74C11A65BE52D5189F80BC /* Passkeys.swift */; };
 		75B2D578B5F0A5937F7B8FCC /* SharedVault.swift in Sources */ = {isa = PBXBuildFile; fileRef = 052B51E3ED09AA2138F1F999 /* SharedVault.swift */; };
 		76B36100266F223306418010 /* ProviderVault.swift in Sources */ = {isa = PBXBuildFile; fileRef = 89B60DEE691F3B70E5681617 /* ProviderVault.swift */; };
@@ -136,6 +137,7 @@
 		A34C1CAC540018D9AF24EC76 /* InfoPlist.xcstrings */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.json.xcstrings; path = InfoPlist.xcstrings; sourceTree = "<group>"; };
 		B5C392A254272C5165CB7A69 /* CredentialProvider.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = CredentialProvider.appex; sourceTree = BUILT_PRODUCTS_DIR; };
 		CC74C11A65BE52D5189F80BC /* Passkeys.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = Passkeys.swift; sourceTree = "<group>"; };
+		D30E489743ACC6ACD235525D /* PickerView.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = PickerView.swift; path = Provider/PickerView.swift; sourceTree = "<group>"; };
 		E726C9BF5C8990E6083297FA /* Pods-RunnerTests.release.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-RunnerTests.release.xcconfig"; path = "Target Support Files/Pods-RunnerTests/Pods-RunnerTests.release.xcconfig"; sourceTree = "<group>"; };
 		E9AFC0AF633C688E9C6AB5C7 /* WebAuthn.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = WebAuthn.swift; path = Provider/WebAuthn.swift; sourceTree = "<group>"; };
 		EEF3685E5E2CBB627143811C /* Localizable.xcstrings */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.json.xcstrings; path = Localizable.xcstrings; sourceTree = "<group>"; };
@@ -277,6 +279,7 @@
 				EEF3685E5E2CBB627143811C /* Localizable.xcstrings */,
 				A34C1CAC540018D9AF24EC76 /* InfoPlist.xcstrings */,
 				89B60DEE691F3B70E5681617 /* ProviderVault.swift */,
+				D30E489743ACC6ACD235525D /* PickerView.swift */,
 			);
 			name = "Apple credentials";
 			path = ../apple;
@@ -623,6 +626,7 @@
 				687167C5B0FD29DC8C249376 /* Login.swift in Sources */,
 				67399FD6F40DA80D4E40B645 /* WebAuthn.swift in Sources */,
 				76B36100266F223306418010 /* ProviderVault.swift in Sources */,
+				6913473072E81CFCFC99599E /* PickerView.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

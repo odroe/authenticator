@@ -13,101 +13,6 @@ private extension ASCredentialServiceIdentifier {
     }
 }
 
-private struct Choice: Identifiable {
-    let id = UUID()
-    let title: String
-    let detail: String
-    let icon: String
-    let use: () throws -> Void
-}
-
-private struct PickerView: View {
-    let load: () async throws -> [Choice]
-    let cancel: () -> Void
-    @State private var choices: [Choice]?
-    @State private var message: LocalizedStringKey?
-    @State private var query = ""
-    @State private var completed = false
-
-    var body: some View {
-        VStack(spacing: 16) {
-            HStack {
-                Label("Open Authenticator", systemImage: "lock.shield.fill").font(.headline)
-                Spacer()
-                Button("Cancel", action: cancel).keyboardShortcut(.cancelAction)
-            }
-            if let message {
-                Text(message).foregroundStyle(.secondary)
-            } else if let choices {
-                let filtered = choices.filter {
-                    query.isEmpty || $0.title.localizedCaseInsensitiveContains(query) ||
-                        $0.detail.localizedCaseInsensitiveContains(query)
-                }
-                if choices.count > 5 {
-                    TextField("Search accounts", text: $query).textFieldStyle(.roundedBorder)
-                }
-                if choices.isEmpty {
-                    Text("No matching credential. Check the website and account in Open Authenticator.")
-                        .foregroundStyle(.secondary)
-                } else if filtered.isEmpty {
-                    Text("No matching accounts.").foregroundStyle(.secondary)
-                }
-                ScrollView {
-                    LazyVStack(spacing: 8) {
-                        ForEach(filtered) { choice in
-                            Button {
-                                completed = true
-                                do { try choice.use() }
-                                catch VaultFailure.loginChanged, VaultFailure.ambiguousLogin {
-                                    message = "This login changed. Review it in Open Authenticator and try again."
-                                }
-                                catch { message = "Could not use this credential. Check the account and try again." }
-                            } label: {
-                                HStack(spacing: 14) {
-                                    Image(systemName: choice.icon).foregroundColor(.accentColor)
-                                        .accessibilityHidden(true)
-                                    VStack(alignment: .leading, spacing: 4) {
-                                        Text(choice.title).bold()
-                                        Text(choice.detail).foregroundStyle(.secondary)
-                                    }
-                                    Spacer()
-                                    Image(systemName: "chevron.right").foregroundStyle(.secondary)
-                                        .accessibilityHidden(true)
-                                }
-                                .padding().background(.quaternary, in: RoundedRectangle(cornerRadius: 12))
-                            }
-                            .buttonStyle(.plain)
-                            .disabled(completed)
-                        }
-                    }
-                }
-            } else {
-                ProgressView("Verifying your identity…")
-            }
-            Spacer(minLength: 0)
-        }
-        .padding(20)
-        .task {
-            do {
-                choices = try await load()
-                try await Task.sleep(nanoseconds: 60_000_000_000)
-                if !completed {
-                    choices = nil
-                    cancel()
-                }
-            }
-            catch is CancellationError { return }
-            catch VaultFailure.cancelled { cancel() }
-            catch VaultFailure.duplicate { message = "A passkey for this account already exists." }
-            catch VaultFailure.ambiguousLogin {
-                message = "Check the website and username in Open Authenticator before saving this password."
-            }
-            catch VaultFailure.unsupported { message = "This request needs a different authentication method." }
-            catch { message = "Cannot open your credentials. Check your device lock and open the app first." }
-        }
-    }
-}
-
 final class CredentialProviderViewController: ASCredentialProviderViewController {
     // AuthenticationServices prepares the extension before putting it in the
     // foreground. Starting LocalAuthentication during preparation is rejected.
@@ -217,11 +122,14 @@ final class CredentialProviderViewController: ASCredentialProviderViewController
                                                       password: request.credential.password)
             let target = try ProviderVault.shared().target(for: change)
             let action = target == nil ? String(localized: "Save new login") : String(localized: "Update password")
-            var detail = [site.address, change.user]
-            if let target, target.issuer != site.address { detail.append(target.issuer) }
-            if target?.deviceOnly == true { detail.append(String(localized: "On this device only")) }
-            return [Choice(title: action, detail: detail.filter { !$0.isEmpty }.joined(separator: " · "),
-                           icon: target == nil ? "plus.circle.fill" : "key.fill") { [weak self] in
+            let summary = SaveSummary(username: change.user, service: target?.issuer,
+                                      message: target == nil
+                                        ? "Save this login in your encrypted vault?"
+                                        : "Only the password will change. Your codes and notes will stay the same.",
+                                      deviceOnly: target?.deviceOnly == true)
+            return [Choice(title: action, detail: site.address,
+                           icon: target == nil ? "plus.circle.fill" : "key.fill",
+                           summary: summary) { [weak self] in
                 guard let self else { throw VaultFailure.cancelled }
                 try ProviderVault.shared().save(change, replacing: target)
                 self.extensionContext.completeSavePasswordRequest(completionHandler: nil)

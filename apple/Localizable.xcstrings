@@ -100,6 +100,17 @@
         }
       }
     },
+    "No username": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "未提供用户名"
+          }
+        }
+      }
+    },
     "On this device only": {
       "extractionState": "manual",
       "localizations": {
@@ -107,6 +118,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "仅限本机"
+          }
+        }
+      }
+    },
+    "Only the password will change. Your codes and notes will stay the same.": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "只更新密码，验证码、恢复码和备注保持不变。"
           }
         }
       }
@@ -140,6 +162,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "保存新登录信息"
+          }
+        }
+      }
+    },
+    "Save this login in your encrypted vault?": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "将此登录信息保存到加密密码库？"
           }
         }
       }
