@@ -63,6 +63,26 @@ void main() {
     expect(device.reads, 0);
   });
 
+  testWidgets(
+    'timeout dismisses native passkey recovery and discards late results',
+    (tester) async {
+      const item = Passkey('key', 'a.invalid', 'mira', backup: .file);
+      device.keys = [item];
+      device.verified = true;
+      await tester.runAsync(() => session.start(reason: 'test'));
+      device.pendingKeys = Completer();
+      final pending = session.refreshPasskeys();
+      session.lifecycle(.hidden);
+      expect(device.passkeySessionClosed, isFalse);
+      await tester.pump(const Duration(minutes: 1));
+      expect(device.passkeySessionClosed, isTrue);
+      device.pendingKeys!.complete([item]);
+      await pending;
+      expect(session.status, VaultStatus.locked);
+      expect(session.passkeys, isEmpty);
+    },
+  );
+
   test('changing the lock policy requires successful verification, including disabling it', () async {
     device.policy = LockAfter.off;
     await session.start();

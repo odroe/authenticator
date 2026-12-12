@@ -1,7 +1,6 @@
 import AuthenticationServices
 import CloudKit
 import Foundation
-import LocalAuthentication
 import SwiftUI
 import UniformTypeIdentifiers
 import Vision
@@ -16,7 +15,7 @@ import PhotosUI
 final class AppleBridge: NSObject {
     private let channel: FlutterMethodChannel
     private var exchange: Task<Void, Never>?
-    private var backup: Task<Void, Never>?
+    private var passkeyAction: Task<Void, Never>?
     private var finishRecovery: ((Bool) -> Void)?
     #if os(iOS)
     private var pickerResult: CheckedContinuation<Data?, Error>?
@@ -56,13 +55,20 @@ final class AppleBridge: NSObject {
     }
 
     private func handle(_ call: FlutterMethodCall, result: @escaping FlutterResult) {
-        if call.method == "cancelSync" {
+        switch call.method {
+        case "cancelSync":
             exchange?.cancel()
             result(nil)
             return
+        case "closePasskeySession":
+            closeRecovery()
+            result(nil)
+            return
+        default: break
         }
         let task = Task {
             do {
+                try Task.checkCancellation()
                 switch call.method {
                 case "configuration":
                     var values = ["path": try SharedVault.directory().path]
@@ -112,13 +118,10 @@ final class AppleBridge: NSObject {
                 case "deletePasskey", "backupPasskey":
                     let save = call.method == "backupPasskey"
                     let reason = save ? String(localized: "Save iCloud copy") : String(localized: "Delete passkey")
-                    let context = LAContext()
                     guard let id = call.arguments as? String,
-                          let item = try Passkey.all().first(where: { $0.id == id }),
-                          try await context.evaluatePolicy(.deviceOwnerAuthentication,
-                              localizedReason: reason + " · " + item.domain)
+                          let item = try Passkey.all().first(where: { $0.id == id })
                     else { throw VaultFailure.cancelled }
-                    try Task.checkCancellation()
+                    let context = try await SharedVault.verifyUser(reason + " · " + item.domain)
                     if save {
                         guard item.backup == .file else { throw VaultFailure.unsupported }
                         let archive = try PasskeyArchive(local: item, context: context)
@@ -159,11 +162,14 @@ final class AppleBridge: NSObject {
             }
         }
         if call.method == "sync" || call.method == "enroll" { exchange = task }
-        if call.method == "backupPasskey" { backup = task }
+        if ["backupPasskey", "deletePasskey", "restorePasskey"].contains(call.method) {
+            passkeyAction?.cancel()
+            passkeyAction = task
+        }
     }
 
     @objc private func closeRecovery() {
-        backup?.cancel()
+        passkeyAction?.cancel()
         finishRecovery?(false)
     }
 

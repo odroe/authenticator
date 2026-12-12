@@ -191,6 +191,10 @@ class VaultSession(final Future<DeviceAccess> Function() _prepare)
     _generation++;
     _passkeyRequest++;
     _timeout?.cancel();
+    // Native sheets live outside the Flutter navigator.
+    if (_repository != null && supportsPasskeys) {
+      unawaited(_device!.closePasskeySession());
+    }
     sync?.dispose();
     sync = null;
     _repository?.dispose();

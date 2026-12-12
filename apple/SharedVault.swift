@@ -1,4 +1,5 @@
 import Foundation
+import LocalAuthentication
 import Security
 
 enum VaultFailure: Error {
@@ -9,6 +10,23 @@ enum VaultFailure: Error {
 enum SharedVault {
     static let service = "odroe.ootp.authenticator.vault"
     static let connected = Bundle.main.object(forInfoDictionaryKey: "VaultServices") as? String == "Connected"
+
+    @discardableResult
+    static func verifyUser(_ reason: String) async throws -> LAContext {
+        let context = LAContext()
+        do {
+            let verified = try await withTaskCancellationHandler {
+                try await context.evaluatePolicy(.deviceOwnerAuthentication, localizedReason: reason)
+            } onCancel: {
+                context.invalidate()
+            }
+            try Task.checkCancellation()
+            guard verified else { throw VaultFailure.cancelled }
+            return context
+        } catch let error as LAError where [.userCancel, .systemCancel, .appCancel].contains(error.code) {
+            throw VaultFailure.cancelled
+        }
+    }
 
     static func group() throws -> String {
         guard connected,

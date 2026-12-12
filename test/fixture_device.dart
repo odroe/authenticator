@@ -13,6 +13,7 @@ class FixtureDevice(final VaultFiles files) implements DeviceAccess {
   bool verified = false;
   int reads = 0;
   int prompts = 0;
+  bool passkeySessionClosed = false;
   Completer<bool>? prompt;
   List<Passkey> keys = [];
   Completer<List<Passkey>>? pendingKeys;
@@ -52,4 +53,7 @@ class FixtureDevice(final VaultFiles files) implements DeviceAccess {
   Future<void> deletePasskey(String id) async {
     keys = keys.where((item) => item.id != id).toList();
   }
+
+  @override
+  Future<void> closePasskeySession() async => passkeySessionClosed = true;
 }

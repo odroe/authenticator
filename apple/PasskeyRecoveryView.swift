@@ -115,7 +115,7 @@ struct PasskeyRecoveryView: View {
         }
         action("View iCloud backups") {
             run {
-                try await verify(String(localized: "View iCloud backups"))
+                try await SharedVault.verifyUser(String(localized: "View iCloud backups"))
                 installed = Set(try Passkey.all().map(\.id))
                 backups = try await PasskeyCloud().list()
             }
@@ -131,7 +131,7 @@ struct PasskeyRecoveryView: View {
             Text("Check the website and username. Verify your identity to add this passkey to this device.")
             action("Verify and restore") {
                 run {
-                    try await verify(String(localized: "Restore passkey") + " · " + descriptor.domain)
+                    try await SharedVault.verifyUser(String(localized: "Restore passkey") + " · " + descriptor.domain)
                     let item: PasskeyArchive
                     if let selected { item = try await PasskeyCloud().recover(selected) }
                     else if let archive { item = archive }
@@ -140,6 +140,7 @@ struct PasskeyRecoveryView: View {
                     var passkey = item.descriptor
                     passkey.backup = source
                     try await passkey.store(item.key)
+                    try Task.checkCancellation()
                     close(true)
                 }
             }
@@ -151,7 +152,7 @@ struct PasskeyRecoveryView: View {
                     .confirmationDialog("Delete this iCloud copy?", isPresented: $confirmingRemoval, titleVisibility: .visible) {
                         Button("Delete iCloud copy", role: .destructive) {
                             run {
-                                try await verify(String(localized: "Delete iCloud copy") + " · " + descriptor.domain)
+                                try await SharedVault.verifyUser(String(localized: "Delete iCloud copy") + " · " + descriptor.domain)
                                 try await PasskeyCloud().remove(selected)
                                 backups?.removeAll { $0.id == selected.id }
                                 self.selected = nil
@@ -171,12 +172,6 @@ struct PasskeyRecoveryView: View {
             Text(title).font(.headline).frame(maxWidth: .infinity, minHeight: 34)
         }
         .buttonStyle(.borderedProminent).controlSize(.large)
-    }
-
-    private func verify(_ reason: String) async throws {
-        guard try await LAContext().evaluatePolicy(.deviceOwnerAuthentication, localizedReason: reason)
-        else { throw VaultFailure.cancelled }
-        try Task.checkCancellation()
     }
 
     private func run(_ operation: @escaping @MainActor () async throws -> Void) {

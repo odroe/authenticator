@@ -52,6 +52,7 @@ abstract interface class DeviceAccess() {
   Future<String> databaseKey();
   Future<List<Passkey>> passkeys();
   Future<void> deletePasskey(String id);
+  Future<void> closePasskeySession();
 }
 
 const vaultPlatform = MethodChannel('odroe.ootp.authenticator/vault');
@@ -187,4 +188,8 @@ class Device._(
   @override
   Future<void> deletePasskey(String id) =>
       vaultPlatform.invokeMethod<void>('deletePasskey', id);
+
+  @override
+  Future<void> closePasskeySession() =>
+      vaultPlatform.invokeMethod<void>('closePasskeySession');
 }

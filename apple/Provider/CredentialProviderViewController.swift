@@ -32,15 +32,7 @@ final class CredentialProviderViewController: ASCredentialProviderViewController
         #endif
         prepared = PickerView(load: {
             guard SharedVault.connected else { throw VaultFailure.unavailable }
-            let context = LAContext()
-            do {
-                guard try await context.evaluatePolicy(.deviceOwnerAuthentication,
-                    localizedReason: String(localized: "Unlock credentials in Open Authenticator"))
-                else { throw VaultFailure.cancelled }
-            } catch let error as LAError where [.userCancel, .systemCancel, .appCancel].contains(error.code) {
-                throw VaultFailure.cancelled
-            }
-            try Task.checkCancellation()
+            let context = try await SharedVault.verifyUser(String(localized: "Unlock credentials in Open Authenticator"))
             return try request(context)
         }, cancel: { [weak self] in self?.fail(.userCanceled) })
         showPicker()
