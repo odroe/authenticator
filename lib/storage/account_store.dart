@@ -87,6 +87,11 @@ class AccountStore._(final Database _database) {
     [key, value],
   );
 
+  void finishMigration() => _write(() {
+    setSetting('cleanup', '[]');
+    setSetting('migrated', 'true');
+  });
+
   T _write<T>(T Function() operation) {
     _database.execute('BEGIN IMMEDIATE');
     try {

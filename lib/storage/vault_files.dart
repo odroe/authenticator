@@ -79,8 +79,7 @@ class VaultFiles(
       if (cleanup != null && cleanup != '[]') {
         try {
           await legacy.clean((jsonDecode(cleanup) as List).cast<String>());
-          store.setSetting('cleanup', '[]');
-          store.setSetting('migrated', 'true');
+          store.finishMigration();
         } on FileSystemException {
           // Keep accounts available. The UI reports incomplete cleanup and
           // the next unlock retries only the recorded legacy file names.

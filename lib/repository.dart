@@ -10,6 +10,9 @@ typedef AccountEntry = MapEntry<String, Account>;
 
 class AccountRepository(final AccountStore store) extends ChangeNotifier {
   final Map<String, Account> _items = store.accounts;
+  // Migration runs once, before the unlocked session takes ownership.
+  late final bool needsCleanup = (store.setting('cleanup') ?? '[]') != '[]';
+  late final bool migrated = store.setting('migrated') == 'true';
 
   UnmodifiableMapView<String, Account> get items => UnmodifiableMapView(_items);
   Iterable<AccountEntry> get entries => _items.entries;

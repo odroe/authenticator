@@ -248,6 +248,16 @@ class _HomeScreenState() extends State<HomeScreen> {
         ),
         if (!wide && !empty)
           SliverToBoxAdapter(child: Filters(section, select)),
+        if (repo.needsCleanup)
+          SliverToBoxAdapter(
+            child: OptionRow(
+              CupertinoIcons.exclamationmark_shield,
+              context.t('Older unencrypted files remain', '旧版未加密文件仍待清理'),
+              subtitle: context.t('Open settings for details.', '打开设置查看处理方式。'),
+              action: settings,
+              color: context.danger,
+            ),
+          ),
         if (session?.sync != null)
           SliverToBoxAdapter(
             child: ListenableBuilder(

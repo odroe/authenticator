@@ -106,7 +106,6 @@ class const SettingsPage({super.key}) extends StatelessWidget {
     final session = SessionScope.maybeOf(context);
     final repo = AccountScope.of(context);
     final sync = session?.sync;
-    final cleanup = repo.store.setting('cleanup');
     return FormPage(context.t('Settings', '设置'), [
       const SizedBox(height: 8),
       Row(
@@ -122,7 +121,12 @@ class const SettingsPage({super.key}) extends StatelessWidget {
                   style: context.type(20, weight: .w700),
                 ),
                 Text(
-                  context.t('Encrypted on this device', '已在此设备加密'),
+                  repo.migrated
+                      ? context.t(
+                          'Migrated and verified on this device',
+                          '已在此设备完成加密迁移和验证',
+                        )
+                      : context.t('Encrypted on this device', '已在此设备加密'),
                   style: context.type(14, color: context.green, weight: .w500),
                 ),
               ],
@@ -130,7 +134,7 @@ class const SettingsPage({super.key}) extends StatelessWidget {
           ),
         ],
       ),
-      if (cleanup != null && cleanup != '[]')
+      if (repo.needsCleanup)
         Message(
           context.t(
             'The encrypted vault is verified. Older unencrypted files still need cleanup. Unlock again to retry.',

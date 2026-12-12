@@ -14,6 +14,12 @@ import 'package:sqlite3/sqlite3.dart';
 
 import '../support.dart';
 
+class _DeferredCleanup(super.directory) extends LegacySource {
+  @override
+  Future<void> clean(List<String> originals) async =>
+      throw const FileSystemException('Test cleanup failure');
+}
+
 void main() {
   late Directory dir;
   final open = <AccountStore>[];
@@ -164,6 +170,30 @@ void main() {
     await expectLater(unlock(), throwsStateError);
     expect(source('hive').existsSync(), isTrue);
   });
+
+  test(
+    'failed cleanup is visible and retry keeps edits to the encrypted vault',
+    () async {
+      seedSqlite(extended: true);
+      final interrupted = VaultFiles(
+        filesFor(dir).directory,
+        _DeferredCleanup(dir),
+      );
+      final first = AccountRepository(await interrupted.open(testKey));
+      expect(first.needsCleanup, isTrue);
+      expect(first.migrated, isFalse);
+      expect(source('sqlite3').existsSync(), isTrue);
+      first.advanceHotp('a', first.get('a')!);
+      first.dispose();
+
+      final second = AccountRepository(await openTestStore(dir));
+      addTearDown(second.dispose);
+      expect(second.needsCleanup, isFalse);
+      expect(second.migrated, isTrue);
+      expect(second.get('a')!.otp!.counter, 43);
+      expect(source('sqlite3').existsSync(), isFalse);
+    },
+  );
 
   test('switching to an Apple App Group keeps the encrypted history and refuses an empty downgrade', () async {
     final local = filesFor(dir);
