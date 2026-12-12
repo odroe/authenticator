@@ -1,0 +1,61 @@
+# Apple integration
+
+The default Flutter build works without CloudKit or shared Keychain entitlements. It creates a private, local database. The optional `Connected` configuration selects the signed app and extension entitlements together. **Sync remains off until the user opts in on each device.**
+
+## Provisioning
+
+Use Xcode with the iOS or macOS `Runner.xcworkspace` and the matching CocoaPods installation. Both platforms share [the same Swift code](../apple/) and application identity.
+
+| Target | Identifier | Required capabilities for Connected |
+| --- | --- | --- |
+| Runner | `odroe.ootp.authenticator` | AutoFill Credential Provider, App Groups, Keychain Sharing and iCloud with CloudKit |
+| CredentialProvider | `odroe.ootp.authenticator.CredentialProvider` | AutoFill Credential Provider, App Groups and Keychain Sharing |
+
+1. Use the same Apple development team and App Identifier Prefix for both targets. Register [App Group](https://developer.apple.com/documentation/xcode/configuring-app-groups) `group.odroe.ootp.authenticator` and [Keychain access group](https://developer.apple.com/documentation/security/sharing-access-to-keychain-items-among-a-collection-of-apps) `$(AppIdentifierPrefix)odroe.ootp.authenticator` on both. Keep the prefix expansion in Info.plist consistent with the signed entitlements.
+2. Associate [CloudKit](https://developer.apple.com/documentation/cloudkit/enabling-cloudkit-in-your-app) container `iCloud.odroe.ootp.authenticator` with Runner. In the private database the code creates custom zone `CredentialsV1`. `VaultManifest` has `replica` (String) and `proof` (Bytes). `VaultItem` has `sealed` (Bytes). Validate the development schema before deploying it to production. No public database or query indexes are needed.
+3. Use profiles containing those capabilities. Set `VAULT_SERVICES = Connected` for the Runner and CredentialProvider targets, or use the [shared build setting](../apple/Connected.xcconfig) from the command line. Do not commit signing material.
+
+```sh
+flutter pub get
+XCODE_XCCONFIG_FILE="$PWD/apple/Connected.xcconfig" flutter build ios --release
+XCODE_XCCONFIG_FILE="$PWD/apple/Connected.xcconfig" flutter build macos --release
+```
+
+Adding `--no-codesign` to the iOS build checks compilation and packaging only. Verify both signed bundles with `codesign -d --entitlements :-`. Check the prefix, App Group, provider entitlement, matching versions and the app's iCloud environment before installing. A fork needs its own identifiers throughout and cannot take over an existing install.
+
+On first use of the shared container, the app checks the old key and lock policy, opens the existing database and moves it with its IDs and sync history intact. A marker in the private sandbox blocks a local build from silently starting over. Two existing databases require manual recovery.
+
+## What the extension does
+
+The [credential provider](../apple/Provider/CredentialProviderViewController.swift) requests interaction and verifies the device owner. It opens the SQLCipher vault read-only and matches an explicitly saved website host. Adding a service name alone never grants a site access. Passwords and decimal TOTP codes are offered in the system picker. Counter-based and Steam codes stay in the app. The app does not publish a password directory for QuickType.
+
+Passkey creation starts with the relying party through [AuthenticationServices](https://developer.apple.com/documentation/authenticationservices/ascredentialproviderviewcontroller). Registration accepts ES256, uses a P-256 key pair, and returns a [WebAuthn](https://www.w3.org/TR/webauthn-3/) none-attestation object. The credential ID is a SHA-256 digest of the public point. Assertions bind the relying-party ID and client data hash, require user verification and use a zero signature counter. Backup eligibility and backup state are unset.
+
+The private key is stored as a device-only Keychain item with a user-presence access constraint. This is a software key. The system identity store can receive a passkey's username, site, credential ID and user handle. Dart receives only its display metadata and opaque ID. If registration fails at the website after creating a key, check the service before deleting a local registration or retrying.
+
+## Why CloudKit and a separate key
+
+[CloudVault](../apple/CloudVault.swift) uses private records for versioned changes. A single synced database file would require replacing the complete vault after unrelated edits and distributing its local key. Using only synchronizable Keychain items would give the app little control over conflict review and deletion history. CloudKit plus a separate synchronizable key keeps the local vault independent.
+
+- First enrollment creates a random replica ID and 256-bit key. A create-only manifest with an HMAC-SHA256 proof selects the key. Additional devices verify the owner and proof before exchange. A missing key never triggers plaintext upload or automatic key replacement.
+- Each CloudKit item holds AES-GCM ciphertext with authenticated context containing the format, account-owner hash, replica ID and random item ID. Even deletion is an encrypted payload. The app checks the original Apple Account before writes and before accepting results. Account-change notifications invalidate pending responses.
+- The unlocked app exchanges records on startup, resume, shortly after changes and periodically while running. The [zone change token](https://developer.apple.com/documentation/cloudkit/ckserverchangetoken) is saved with successfully applied changes. Expiration triggers a fresh zone read. A conflicting batch is replayed until resolved, including after a restart.
+- Writes compare CloudKit change tags. A retried write with equal content is acknowledged. Concurrent different versions need a decision. An edit during upload keeps its place in the queue. Tombstones persist to protect offline devices. There is no push wake-up, automatic resolution by timestamp or periodic tombstone deletion.
+
+## Reproducible checks
+
+Run from the repository root on a Mac. Use only empty test installations for startup checks.
+
+```sh
+flutter build macos --debug
+flutter test tool/verify_apple.dart
+flutter test -d macos integration_test/startup_test.dart
+flutter test -d macos integration_test/desktop_test.dart
+flutter test test/storage
+```
+
+The protocol check opens a synthetic Dart database using the actual extension SQLCipher framework. It checks a wrong key, host matching, an RFC 6238 vector, the registration public key and signature verification for two relying-party IDs. Storage tests use simulated replicas. These checks cannot validate Apple provisioning or the CloudKit service.
+
+**Before a signed release**, use two test devices and disposable credentials. Check first enrollment and missing iCloud Keychain, two-way offline edits, delete versus edit, relaunch during transfer, Apple Account switching, sign-out, timeouts and recovery after connectivity returns. Verify the password and code picker on matching and unrelated sites. Register and use a passkey against a test relying party, cancel authentication, and remove the key. Review Apple privacy disclosures and obtain an independent security review before recommending the build for sole-copy credentials.
+
+[Local protection and recovery](SECURITY.md) · [Project home](../README.md)

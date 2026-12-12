@@ -1,9 +1,42 @@
 # Open Authenticator
 
-Flutter authenticator for SHA1 TOTP accounts; HOTP and other algorithms are not
-supported by the app. Requires Flutter 3.50+ / Dart 3.14+, iOS 15+ or Android 7+.
+**An Apple-first personal credential manager for passwords, verification codes, passkeys and recovery codes.** Start with a login or a single code. Add the other sign-in methods to that account whenever you need them.
 
-## Development
+[简体中文](README.zh-CN.md) · [iPhone](docs/images/iphone.png) · [Android](docs/images/android.png) · [Security and recovery](docs/SECURITY.md) · [Apple integration](docs/APPLE.md)
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/mac-dark.png">
+  <img src="docs/images/mac-light.png" alt="Open Authenticator on Mac showing the library, login list and a selected account with a password, code and recovery codes">
+</picture>
+
+*Screens from the running app use fictional accounts and public test vectors.*
+
+## Everyday use
+
+- **Find a login.** Search service, username or website, choose a favorite or filter by credential. On Mac, see the selected account alongside the list. The layout adapts to iPad split view, compact phones and larger type.
+- **Create a password.** Generate one in the editor. A local review finds reused, short and single-character passwords without sending them to a remote service.
+- **Set up verification.** Scan a QR code, choose an image, paste a setup link or enter the key. Review TOTP, HOTP or Steam Guard settings before saving. Google Authenticator transfers and guided Microsoft account setup are supported.
+- **Keep recovery codes separate from daily use.** Copying leaves the code intact. Mark it used after the service accepts it.
+- **Use a passkey.** In a provisioned Apple build, enable Open Authenticator in AutoFill, then create a passkey from the website or app. The key stays on that device. Matching website and username link it to a login.
+
+## Platform support
+
+| Feature | iPhone / iPad | Mac | Android |
+| --- | --- | --- | --- |
+| Local encrypted vault, passwords, codes, recovery, optional app lock | iOS 15+ | macOS 12+ | Android 7+ |
+| Password AutoFill and opt-in iCloud sync¹ | iOS 15+ | macOS 12+ | — |
+| Passkey registration and sign-in¹ | iOS 17+ | macOS 14+ | — |
+| Decimal TOTP AutoFill¹ | iOS 18+ | macOS 15+ | — |
+
+¹ Requires the [Connected build and Apple capabilities](docs/APPLE.md). A regular checkout builds the local edition. The provider and iCloud integration still need signed, multi-device acceptance testing.
+
+Local storage uses SQLCipher even with app lock off. Enable **Settings → App lock** to require device authentication. Sync propagates edits and deletions. Keep an independent way to recover each account, especially before replacing a device. Passkeys, HOTP logins, list order and app lock stay local. [Read about migration, conflicts and key loss](docs/SECURITY.md).
+
+On Mac, use **⌘F** to search, **⌘N** to add, **⌘G** to generate a password, **⌘,** for settings and **⌘L** to lock or set up a lock.
+
+## Build and test
+
+Use Flutter 3.50+ with Dart 3.14+, Node.js for JavaScript tests, Xcode and CocoaPods for Apple builds, and the Android SDK with Java 17 for Android. Keep `odroe.ootp.authenticator` for upgrades.
 
 ```sh
 flutter pub get
@@ -11,49 +44,16 @@ flutter analyze
 flutter test
 (cd pub/hotp && dart test --platform vm,node)
 (cd pub/totp && dart test --platform vm,node)
+
+flutter build macos --release
+flutter build ios --simulator --debug
+flutter build apk --debug
 ```
 
-Keep application ID `odroe.ootp.authenticator` for in-place upgrades. Configure
-production signing separately; never commit credentials or real OTP databases.
-Tests use public test vectors only.
+The root workspace resolves [hotp](pub/hotp/) and [totp](pub/totp/) locally. They implement [RFC 4226](https://www.rfc-editor.org/rfc/rfc4226) and [RFC 6238](https://www.rfc-editor.org/rfc/rfc6238). See [Apple verification](docs/APPLE.md) for the native protocol and integration tests. Android release signing is external to this repository.
 
-## Storage and migration
-
-New writes use SQLite. Legacy Hive data is read from copies, imported in a
-transaction and verified before switching; original Hive files are retained.
-Failed migration offers retry without clearing accounts. Do not uninstall or
-clear storage to resolve an error. Physically damaged Hive files may still need
-recovery; migration does not repair them. Downgrading reads stale Hive data.
-
-## Security
-
-SQLite and retained Hive files are not application-level encrypted. System
-backups and Android device transfer remain enabled and may include OTP seeds.
-Protect backups and destination devices; there is no cloud-sync service.
-Deleting an account does not erase retained Hive copies or guarantee secure
-erasure. Temporary migration copies are normally removed, but interruption can
-leave them until OS cleanup. Physical-device file protection is not audited.
-
-## Workspace
-
-The root `pubspec.yaml` is both the Flutter application's manifest and the Dart
-workspace definition. Run `flutter pub get` from the repository root to resolve
-all three packages with a single root lockfile. Workspace dependencies resolve to
-the local packages while retaining their published version constraints. The app
-uses `totp: ^0.2.0` from `pub/totp`, which uses `hotp: ^0.2.0` from `pub/hotp`;
-no published OOTP implementation is used. After resolution, the root
-`.dart_tool/package_config.json` entries for `totp` and `hotp` must point to
-these workspace directories, not a hosted package cache.
-
-| Package | Source | Description |
-| --- | --- | --- |
-| [hotp](https://pub.dev/packages/hotp) | [pub/hotp](pub/hotp/) | HMAC-based one-time passwords ([RFC 4226](https://www.rfc-editor.org/rfc/rfc4226)) |
-| [totp](https://pub.dev/packages/totp) | [pub/totp](pub/totp/) | Time-based one-time passwords ([RFC 6238](https://www.rfc-editor.org/rfc/rfc6238)) |
-
-The library packages require Dart 3.13 or newer. Working
-on the complete workspace requires the Flutter/Dart versions listed above.
-Node.js is required for the package JavaScript tests.
+Never put real credentials, setup links, QR images or vault files in issues, screenshots or test fixtures.
 
 ## License
 
-[MIT](LICENSE)
+[MIT](LICENSE) · [Native dependency notices](assets/licenses/)

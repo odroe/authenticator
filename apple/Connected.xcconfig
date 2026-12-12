@@ -1,0 +1,3 @@
+// Pass as XCODE_XCCONFIG_FILE to opt both Apple targets into the shared vault.
+// Signing identities and provisioning profiles belong to the local build.
+VAULT_SERVICES = Connected
