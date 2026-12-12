@@ -48,7 +48,7 @@ On first use of the shared container, the app checks the old key and lock policy
 
 ## What the extension does
 
-The [credential provider](../apple/Provider/CredentialProviderViewController.swift) requests interaction and verifies the device owner. For filling, it opens the SQLCipher vault read-only and matches the explicitly saved HTTPS host and port. Adding a service name alone never grants a site access. Passwords and decimal TOTP codes are offered in the system picker. Counter-based and Steam codes stay in the app. The app does not publish a password or code directory for QuickType.
+The [credential provider](../apple/Provider/CredentialProviderViewController.swift) requests interaction and verifies the device owner. For filling, it opens the SQLCipher vault read-only and matches the explicitly saved HTTPS host and port against the first, most specific service in the request. It ignores broader domain suggestions, including when the primary service is invalid. Adding a service name alone never grants a site access. Passwords and decimal TOTP codes are offered in the system picker. Counter-based and Steam codes stay in the app. The app does not publish a password or code directory for QuickType.
 
 **Settings → Passkeys & AutoFill** checks the system suggestion store. A disabled store can coexist with a working manual picker. On iOS 18 and macOS 15 or newer, the user can [ask the system to enable the extension](https://developer.apple.com/documentation/authenticationservices/assettingshelper). On iOS 17.4 or macOS 14.4 and newer the app compares stored passkey IDs with recoverable keys on this device. A manual refresh replaces the extension’s suggestions without changing the keys or sending credentials to a website.
 

@@ -2,16 +2,6 @@ import AuthenticationServices
 import LocalAuthentication
 import SwiftUI
 
-private extension ASCredentialServiceIdentifier {
-    var loginSite: LoginSite? {
-        switch type {
-        case .domain: return LoginSite(domain: identifier)
-        case .URL: return LoginSite(url: identifier)
-        default: return nil
-        }
-    }
-}
-
 final class CredentialProviderViewController: ASCredentialProviderViewController {
     // AuthenticationServices prepares the extension before putting it in the
     // foreground. Starting LocalAuthentication during preparation is rejected.
@@ -84,9 +74,8 @@ final class CredentialProviderViewController: ASCredentialProviderViewController
 
     private func logins(_ services: [ASCredentialServiceIdentifier], codes: Bool = false,
                         username: String? = nil) throws -> [Choice] {
-        let sites = Set(services.compactMap(\.loginSite))
-        guard !sites.isEmpty else { return [] }
-        return try ProviderVault.shared().matching(sites).compactMap { item in
+        guard let site = LoginSite(services) else { return [] }
+        return try ProviderVault.shared().matching(site).compactMap { item in
             guard username == nil || username == (item.name ?? ""), let host = item.site?.address else { return nil }
             if codes {
                 guard #available(iOS 18, macOS 15, *), let token = item.otp, token.canFill else { return nil }
@@ -119,7 +108,7 @@ final class CredentialProviderViewController: ASCredentialProviderViewController
     @available(iOS 26.2, *)
     override func prepareInterface(for request: ASSavePasswordRequest) {
         guard request.event == .userInitiated || request.event == .formDidDisappear,
-              let site = request.serviceIdentifier.loginSite else { return fail(.failed) }
+              let site = LoginSite([request.serviceIdentifier]) else { return fail(.failed) }
         presentRequest { [weak self] _ in
             let change = ProviderVault.PasswordChange(site: site, user: request.credential.user,
                                                       password: request.credential.password)

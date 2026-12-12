@@ -23,15 +23,14 @@ struct ProviderVault {
         return ProviderVault(file: file, key: key)
     }
 
-    func matching(_ sites: Set<LoginSite>) throws -> [Login] {
-        guard !sites.isEmpty else { return [] }
-        return try withDatabase { db in
+    func matching(_ site: LoginSite) throws -> [Login] {
+        try withDatabase { db in
             var matches: [Login] = []
             try db.run("""
                 SELECT json_extract(record, '$.website'), record
                 FROM accounts ORDER BY position, rowid
                 """) { row in
-                guard let site = LoginSite(url: try row.text(0)), sites.contains(site) else { return }
+                guard LoginSite(url: try row.text(0)) == site else { return }
                 matches.append(try row.login())
             }
             return matches

@@ -1,3 +1,4 @@
+import AuthenticationServices
 import CloudKit
 import CryptoKit
 import Foundation
@@ -103,12 +104,18 @@ struct ProtocolChecks {
             precondition(site == LoginSite(url: "https://example.invalid:443/path?example=1"))
             precondition(site != LoginSite(url: "https://example.invalid:8443"))
             precondition(LoginSite(domain: "unrelated.invalid@example.invalid") == nil)
-            let found = try vault.matching([site])
+            let parent = ASCredentialServiceIdentifier(identifier: "example.invalid", type: .domain)
+            let child = ASCredentialServiceIdentifier(identifier: "https://sub.example.invalid", type: .URL)
+            let insecure = ASCredentialServiceIdentifier(identifier: "http://example.invalid", type: .URL)
+            precondition(LoginSite([insecure, parent]) == nil)
+            let childMatches = try vault.matching(LoginSite([child, parent])!)
+            precondition(childMatches.count == 1 && childMatches[0].name == "another")
+            let found = try vault.matching(site)
             precondition(found.count == 1 && found[0].name == "mira" && found[0].password == "synthetic")
             let filled = try found[0].otp?.code(at: Date(timeIntervalSince1970: 59))
             precondition(filled == code)
             let wrongKey = String(repeating: "0", count: 64)
-            let rejected = try? ProviderVault(file: file, key: wrongKey).matching([site])
+            let rejected = try? ProviderVault(file: file, key: wrongKey).matching(site)
             precondition(rejected == nil)
             print("Verified Dart to Swift SQLCipher interoperability, exact host selection and wrong-key rejection.")
 

@@ -1,3 +1,4 @@
+import AuthenticationServices
 import CryptoKit
 import Foundation
 
@@ -6,6 +7,17 @@ import Foundation
 struct LoginSite: Hashable {
     let address: String
     var website: String { "https://" + address }
+
+    init?(_ services: [ASCredentialServiceIdentifier]) {
+        // AuthenticationServices lists the most specific service first.
+        // Broader domain suggestions must never grant a second origin access.
+        guard let primary = services.first else { return nil }
+        switch primary.type {
+        case .domain: self.init(domain: primary.identifier)
+        case .URL: self.init(url: primary.identifier)
+        default: return nil
+        }
+    }
 
     init?(url: String) {
         guard let site = URL(string: url), site.scheme?.lowercased() == "https",
