@@ -24,7 +24,7 @@ android {
 }
 
 dependencies {
-    implementation("androidx.activity:activity:1.9.0")
+    implementation("androidx.activity:activity:1.13.1")
     implementation("androidx.lifecycle:lifecycle-runtime-ktx:2.10.0")
     // The same bundled, offline detector as mobile_scanner.
     implementation("com.google.mlkit:barcode-scanning:17.3.0")
